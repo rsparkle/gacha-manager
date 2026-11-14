@@ -10,7 +10,7 @@ import {
 } from '../shared/accounts/accountsFile.js';
 import { RELEASES_URL } from '../shared/remote.js';
 
-function writeFileAtomic(filePath, contents) {
+export function writeFileAtomic(filePath, contents) {
     const tempPath = `${filePath}.tmp`;
     const fd = fs.openSync(tempPath, 'w');
 

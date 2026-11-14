@@ -22,6 +22,11 @@ export function useInlineEdit({ read, save }) {
     async function commit() {
         if (!editing.value || saving) return false;
 
+        if (!String(value.value).trim()) {
+            cancel();
+            return true;
+        }
+
         const editedTarget = target.value;
         saving = true;
 

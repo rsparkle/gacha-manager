@@ -1,0 +1,174 @@
+.main,
+.main-inner {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.main {
+    background: var(--bg);
+}
+
+.hero {
+    position: relative;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    min-height: 150px;
+    padding: 26px 28px 12px;
+    background: var(--hero-bg);
+    border-bottom: 1px solid var(--border);
+}
+
+.hero::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 65%;
+    background: linear-gradient(to bottom, transparent, var(--hero-fade));
+    pointer-events: none;
+}
+
+.hero-img {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    height: 100%;
+    max-width: 52%;
+    object-fit: contain;
+    object-position: right bottom;
+    pointer-events: none;
+    user-select: none;
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 24%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 24%);
+}
+
+.hero-title-row {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: -6px;
+}
+
+.hero-title {
+    position: relative;
+    z-index: 1;
+    margin: 0;
+    color: var(--text);
+    font-size: 27px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+}
+
+.account-nav {
+    display: flex;
+    align-items: stretch;
+    flex-shrink: 0;
+    padding: 0 28px;
+    overflow: hidden;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+}
+
+.account-nav-list {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.account-tab,
+.account-tab-add {
+    flex-shrink: 0;
+    margin-bottom: -1px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--muted2);
+    cursor: pointer;
+}
+
+.account-tab {
+    padding: 12px 18px;
+    font-size: 12px;
+}
+
+.account-tab:hover,
+.account-tab-add:hover {
+    color: var(--text);
+}
+
+.account-tab.active {
+    border-bottom-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent);
+}
+
+.account-tab-add {
+    padding: 8px 12px;
+    font-size: 16px;
+}
+
+.account-tab:focus-visible,
+.account-tab-add:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+@media (max-width: 640px) {
+    .main,
+    .main-inner {
+        flex: none;
+        overflow: visible;
+    }
+
+    .main-inner {
+        min-height: calc(100dvh - 96px - var(--titlebar-h));
+    }
+
+    .hero {
+        gap: 10px;
+        min-height: 0;
+        padding: 12px 14px 10px;
+    }
+
+    .hero-img {
+        max-width: 55%;
+        opacity: 0.7;
+    }
+
+    .hero-title-row {
+        padding-right: 96px;
+        margin-left: -5px;
+    }
+
+    .hero-title {
+        min-width: 0;
+        overflow: hidden;
+        font-size: 18px;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .account-nav {
+        padding: 0 8px;
+    }
+
+    .account-nav-list {
+        scrollbar-width: none;
+    }
+
+    .account-nav-list::-webkit-scrollbar {
+        display: none;
+    }
+
+    .account-tab {
+        padding: 12px 14px;
+    }
+}

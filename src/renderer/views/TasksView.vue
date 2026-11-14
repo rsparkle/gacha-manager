@@ -1,85 +1,63 @@
 <template>
     <div id="tasksApp">
-        <div class="sidebar">
-            <p class="sidebar-title">Game List</p>
-            <div class="game-list">
-                <div
-                    v-for="gameGroup in trackedGames"
-                    :key="gameGroup.name"
-                    class="game-item"
-                    :class="{ active: selectedGame?.name === gameGroup.name }"
-                    :title="gameLabel(gameGroup)"
-                    @click="selectGame(gameGroup)"
-                >
-                    <div class="game-name-row">
-                        <span
-                            v-if="gameGroup.custom"
-                            class="game-item-icon game-item-abbr"
-                            :style="{ '--game-color': gameGroup.color }"
+        <GameList :games="trackedGames" :game-key="selectedGame?.name" @select="selectGame">
+            <template #badge="{ game }">
+                <span v-if="hasUrgentTasks(game.name)" class="urgent-orb" />
+            </template>
+            <template #footer>
+                <div ref="gamePickerAnchor" class="add-game-wrapper">
+                    <Transition name="popover">
+                        <div v-if="showGamePicker" class="game-picker">
+                            <div
+                                v-for="game in missingGames"
+                                :key="game.name"
+                                class="game-picker-item"
+                                @click="addGame(game)"
+                            >
+                                {{ gameLabel(game) }}
+                            </div>
+                            <div class="game-picker-item game-picker-item--custom" @click="addCustomGame">
+                                + Custom game
+                            </div>
+                        </div>
+                    </Transition>
+                    <button
+                        class="add-game"
+                        aria-label="Add game"
+                        :aria-expanded="showGamePicker"
+                        @click="showGamePicker = !showGamePicker"
+                    >
+                        <span aria-hidden="true">+</span>
+                        <span class="add-game-text">Add Game</span>
+                    </button>
+                </div>
+
+                <div class="recent-codes-wrapper">
+                    <button class="add-game" aria-label="Recent codes" @click="showRecentCodes = true">
+                        <svg
+                            class="add-game-short"
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
                             aria-hidden="true"
                         >
-                            {{ customGameAbbr(gameGroup.displayName) }}
-                        </span>
-                        <img v-else class="game-item-icon" :src="sidebarIcons[gameGroup.name]" :alt="gameGroup.name" />
-                        <p class="game-name">{{ gameLabel(gameGroup) }}</p>
-                    </div>
-                    <span v-if="hasUrgentTasks(gameGroup.name)" class="urgent-orb" />
+                            <path d="M15 12h-5" />
+                            <path d="M15 8h-5" />
+                            <path d="M19 17V5a2 2 0 0 0-2-2H4" />
+                            <path
+                                d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"
+                            />
+                        </svg>
+                        <span class="add-game-text">Recent Codes</span>
+                    </button>
                 </div>
-            </div>
-
-            <div ref="gamePickerAnchor" class="add-game-wrapper">
-                <Transition name="popover">
-                    <div v-if="showGamePicker" class="game-picker">
-                        <div
-                            v-for="game in missingGames"
-                            :key="game.name"
-                            class="game-picker-item"
-                            @click="addGame(game)"
-                        >
-                            {{ gameLabel(game) }}
-                        </div>
-                        <div class="game-picker-item game-picker-item--custom" @click="addCustomGame">
-                            + Custom game
-                        </div>
-                    </div>
-                </Transition>
-                <button
-                    class="add-game"
-                    aria-label="Add game"
-                    :aria-expanded="showGamePicker"
-                    @click="showGamePicker = !showGamePicker"
-                >
-                    <span aria-hidden="true">+</span>
-                    <span class="add-game-text">Add Game</span>
-                </button>
-            </div>
-
-            <div class="recent-codes-wrapper">
-                <button class="add-game" aria-label="Recent codes" @click="showRecentCodes = true">
-                    <svg
-                        class="add-game-short"
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                    >
-                        <path d="M15 12h-5" />
-                        <path d="M15 8h-5" />
-                        <path d="M19 17V5a2 2 0 0 0-2-2H4" />
-                        <path
-                            d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"
-                        />
-                    </svg>
-                    <span class="add-game-text">Recent Codes</span>
-                </button>
-            </div>
-        </div>
-
+            </template>
+        </GameList>
         <div class="main">
             <div v-if="selectedGame && selectedAccount" class="main-inner">
                 <div class="hero">
@@ -350,35 +328,33 @@
                     </div>
                 </div>
 
-                <div class="account-nav">
-                    <div class="account-nav-list">
-                        <div
-                            v-for="account in selectedGame.accounts"
-                            :key="account.id"
-                            class="account-tab"
-                            :class="{ active: selectedAccount?.id === account.id }"
-                            @click="selectedAccountId = account.id"
-                        >
-                            <span v-if="!labelEdit.isEditing(account.id)" @click.stop="startLabelEdit(account)">
-                                {{ account.label || account.uid || 'New Account' }}
-                            </span>
+                <AccountTabs
+                    :accounts="selectedGame.accounts"
+                    :selected-id="selectedAccount?.id"
+                    @select="selectedAccountId = $event"
+                >
+                    <template #label="{ account }">
+                        <span v-if="!labelEdit.isEditing(account.id)" @click.stop="startLabelEdit(account)">
+                            {{ account.label || account.uid || 'New Account' }}
+                        </span>
 
-                            <input
-                                v-else
-                                :ref="(el) => (labelEdit.input = el)"
-                                v-model="labelEdit.value"
-                                class="account-label-input"
-                                type="text"
-                                :style="{ width: Math.max(labelEdit.value.length, 4) + 1 + 'ch' }"
-                                @keydown.enter.prevent="labelEdit.commit()"
-                                @keydown.esc.prevent="labelEdit.cancel()"
-                                @keydown.tab.prevent="commitAndMoveToNext(account)"
-                                @blur="labelEdit.finish()"
-                            />
-                        </div>
+                        <input
+                            v-else
+                            :ref="(el) => (labelEdit.input = el)"
+                            v-model="labelEdit.value"
+                            class="account-label-input"
+                            type="text"
+                            :style="{ width: Math.max(labelEdit.value.length, 4) + 1 + 'ch' }"
+                            @keydown.enter.prevent="labelEdit.commit()"
+                            @keydown.esc.prevent="labelEdit.cancel()"
+                            @keydown.tab.prevent="commitAndMoveToNext(account)"
+                            @blur="labelEdit.finish()"
+                        />
+                    </template>
 
+                    <template #list-end>
                         <div class="account-tab-add" @click="insertAccount">+</div>
-                    </div>
+                    </template>
 
                     <div v-if="!isCustomGame" class="monthly-sub">
                         <div @click="startMonthlySubEdit">
@@ -429,7 +405,7 @@
                             </button>
                         </div>
                     </div>
-                </div>
+                </AccountTabs>
 
                 <div
                     ref="tasksScroll"
@@ -547,6 +523,7 @@
 
 <script setup>
 import '../styles/tasks.css';
+import '../styles/game-view.css';
 import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue';
 import platform from '#platform';
 import { useNotification } from '../composables/useNotification.js';
@@ -554,12 +531,16 @@ import { useConfirm } from '../composables/useConfirm.js';
 import { useSettings } from '../composables/useSettings.js';
 import { useAccounts } from '../composables/useAccounts.js';
 import { taskProgress, isUrgent, isMonthlySubUrgent } from '../../shared/tasks.js';
-import { slugify, formatCountdown, customGameAbbr } from '../../shared/format.js';
+import { slugify, formatCountdown, gameLabel } from '../../shared/format.js';
 import { CUSTOM_GAME_NAME_MAX } from '../../shared/accounts/customData.js';
+import { serverForUid } from '../../shared/gameData.js';
 import { themeAsset } from '../themes.js';
 import BellIcon from '../components/BellIcon.vue';
 import RecentCodesModal from '../components/RecentCodesModal.vue';
 import CustomTaskDialog from '../components/CustomTaskDialog.vue';
+import GameList from '../components/GameList.vue';
+import AccountTabs from '../components/AccountTabs.vue';
+import { useGameSelection } from '../composables/useGameSelection.js';
 import { NOT_LISTED_TARGET, useReport } from '../composables/useReport.js';
 import { useInlineEdit } from '../composables/useInlineEdit.js';
 import AppFooter from '../components/AppFooter.vue';
@@ -586,13 +567,10 @@ const desktop = platform.desktop;
 const defaultServer = (gameName) => Object.keys(gameConfig.value?.[gameName]?.servers ?? {})[0];
 
 const gameImages = ref({});
-const sidebarIcons = ref({});
 const showGamePicker = ref(false);
 const showRecentCodes = ref(false);
 const showCustomTaskDialog = ref(false);
 const editingTask = ref(null);
-const selectedGameName = ref(null);
-const selectedAccountId = ref(null);
 const failedImages = ref(new Set());
 
 const editingServer = ref(false);
@@ -603,8 +581,6 @@ const tasksScroll = ref(null);
 
 const CUSTOM_UID_MAX = 20;
 
-const gameLabel = (game) => game.displayName ?? game.name;
-
 const findAccount = (accountId) => selectedGame.value?.accounts.find((account) => account.id === accountId);
 
 const detectServer = (uid) => {
@@ -612,19 +588,11 @@ const detectServer = (uid) => {
 
     if (!hasUidPattern) return selectedAccount.value.server;
 
-    return Object.entries(servers)
-        .flatMap(([name, server]) => (server.uid_prefix ?? []).map((prefix) => [name, prefix]))
-        .filter(([, prefix]) => uid.startsWith(prefix))
-        .sort(([, a], [, b]) => b.length - a.length)[0]?.[0];
+    return serverForUid(servers, uid);
 };
 
 const saveUid = async (uid, accountId) => {
     if (selectedAccount.value?.id !== accountId) return true;
-
-    if (!uid) {
-        createNotification('error', "Your UID can't be empty!", 2000);
-        return false;
-    }
 
     if (isCustomGame.value) {
         return run(() => updateAccount(selectedGame.value.name, accountId, { uid }), 'Account updated!');
@@ -649,11 +617,6 @@ const saveUid = async (uid, accountId) => {
 };
 
 const saveLabel = async (label, accountId) => {
-    if (!label) {
-        createNotification('error', "Your label can't be empty!", 2000);
-        return true;
-    }
-
     if (label === findAccount(accountId)?.label) return true;
 
     return run(() => updateAccount(selectedGame.value.name, accountId, { label }), 'Account updated!');
@@ -696,13 +659,8 @@ const currentGameConfig = computed(() => gameConfig.value?.[selectedGame.value?.
 
 const trackedGames = computed(() => accountsPerGame.value.filter((game) => game.accounts.length > 0));
 
-const selectedGame = computed(
-    () =>
-        trackedGames.value.find((g) => g.name === selectedGameName.value) ??
-        trackedGames.value.find((g) => g.name === settings.value.favoriteGame) ??
-        trackedGames.value[0] ??
-        null,
-);
+const { selectedGameName, selectedAccountId, selectedGame, selectedAccount, selectGame } =
+    useGameSelection(trackedGames);
 
 const isCustomGame = computed(() => Boolean(selectedGame.value?.custom));
 
@@ -710,13 +668,6 @@ const taskCategories = computed(() => Object.keys(selectedAccount.value?.tasks ?
 
 const isFavorite = computed(
     () => Boolean(selectedGame.value) && settings.value.favoriteGame === selectedGame.value.name,
-);
-
-const selectedAccount = computed(
-    () =>
-        selectedGame.value?.accounts.find((a) => a.id === selectedAccountId.value) ??
-        selectedGame.value?.accounts[0] ??
-        null,
 );
 
 const missingGames = computed(() => accountsPerGame.value.filter((g) => g.accounts.length === 0));
@@ -760,11 +711,6 @@ watch([selectedGameName, selectedAccountId], () => {
     tasksScroll.value?.scrollTo({ top: 0 });
     window.scrollTo({ top: 0 });
 });
-
-const selectGame = (gameGroup) => {
-    selectedGameName.value = gameGroup.name;
-    selectedAccountId.value = gameGroup.accounts[0]?.id ?? null;
-};
 
 const completionPercentage = computed(() => {
     const allTasks = Object.values(selectedAccount.value?.tasks ?? {}).flat();
@@ -995,10 +941,6 @@ const loadGameImage = async (game) => {
     gameImages.value[game.name] = url;
 };
 
-const loadSidebarIcon = async (game) => {
-    sidebarIcons.value[game.name] = await platform.images.getUrl(`games/${slugify(game.name)}_icon.webp`);
-};
-
 const getGameImageBackgroundUrl = (game) => {
     const src = gameImages.value[game.name];
     return src ? `url("${src}")` : '';
@@ -1048,10 +990,6 @@ watch(
                     }
 
                     loads.push(loadGameImage(game));
-                }
-
-                if (!sidebarIcons.value[game.name]) {
-                    loads.push(loadSidebarIcon(game));
                 }
 
                 return loads;

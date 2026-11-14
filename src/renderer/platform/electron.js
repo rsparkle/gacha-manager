@@ -41,6 +41,19 @@ export default {
         onExternalChange: (callback) => api.onDailiesCompleted(() => callback('dailiesCompleted')),
     },
 
+    items: {
+        get: (gameName) => call('getItems', gameName),
+    },
+
+    pulls: {
+        get: (query) => call('getPulls', query),
+        fetch: (payload) => call('fetchPulls', payload),
+        save: (payload) => call('savePulls', payload),
+        exportToFile: (query) => call('exportPulls', query),
+        saveImage: (file) => call('savePullsImage', file),
+        onImportProgress: (callback) => api.onPullsImportProgress(callback),
+    },
+
     settings: {
         load: () => call('loadSettings'),
         save: (settings) => call('saveSettings', settings),

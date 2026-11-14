@@ -34,6 +34,11 @@ import { createAccountsFileStorage } from './accountsStorage.js';
 import { isOlderVersion } from './appVersion.js';
 import { STARTUP_ARG, parseLaunchOptions } from './launchOptions.js';
 import { resolveInside } from './safePath.js';
+import { PULL_SOURCES } from './pullSources/index.js';
+import { createPullsFileStorage } from './pullsStorage.js';
+import { createPullService } from '../shared/pulls/pullService.js';
+import { createItemsLoader } from '../shared/pulls/items.js';
+import { itemsPath } from '../shared/gameData.js';
 
 import path from 'node:path';
 import { promises as fs, rmSync } from 'node:fs';
@@ -80,6 +85,10 @@ const TASKS_CACHE = path.join(app.getPath('userData'), 'game-tasks.json');
 const INDEPENDENT_EVENTS_CACHE = path.join(app.getPath('userData'), 'independent-events.json');
 
 const ACCOUNTS_FILE = path.join(app.getPath('userData'), 'accounts.json');
+
+const PULLS_DIR = path.join(app.getPath('userData'), 'pulls');
+
+const ITEMS_CACHE = path.join(app.getPath('userData'), 'items');
 
 const RENDERER_ROOT = path.join(__dirname, '../renderer/main_window');
 
@@ -449,17 +458,22 @@ function registerProtocols() {
     });
 }
 
-async function exportAccountsToFile() {
-    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
-        defaultPath: path.join(app.getPath('documents'), backupFileName()),
-        filters: [{ name: 'Accounts backup', extensions: ['json'] }],
-    });
+async function saveWithDialog({ defaultPath, filters, contents }) {
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, { defaultPath, filters });
 
     if (canceled || !filePath) return false;
 
-    await fs.writeFile(filePath, accounts.exportAccounts(), 'utf-8');
+    await fs.writeFile(filePath, contents);
 
     return true;
+}
+
+function exportAccountsToFile() {
+    return saveWithDialog({
+        defaultPath: path.join(app.getPath('documents'), backupFileName()),
+        filters: [{ name: 'Accounts backup', extensions: ['json'] }],
+        contents: accounts.exportAccounts(),
+    });
 }
 
 async function importAccountsFromFile() {
@@ -796,6 +810,51 @@ handle('deleteCustomTask', ({ gameKey, taskId }) => accounts.deleteCustomTask(ga
 handle('exportAccounts', exportAccountsToFile);
 
 handle('importAccounts', importAccountsFromFile);
+
+const pulls = createPullService({
+    storage: createPullsFileStorage(PULLS_DIR),
+    appVersion: app.getVersion(),
+    getAbbr: (gameName) => gameData.current?.config?.[gameName]?.abbr,
+    sources: PULL_SOURCES,
+});
+
+const items = createItemsLoader({
+    readCache: (abbr) => readJson(path.join(ITEMS_CACHE, `${abbr}.json`)),
+    writeCache: (abbr, data) => writeJson(path.join(ITEMS_CACHE, `${abbr}.json`), data),
+    ...(LAUNCH_OPTIONS.localDataDir && {
+        readCache: () => Promise.reject(new Error('Skipped, using local game data')),
+        writeCache: async () => {},
+        readSource: (abbr) => readJson(path.join(LAUNCH_OPTIONS.localDataDir, itemsPath(abbr))),
+    }),
+});
+
+handle('getItems', (gameName) => items.get(gameData.current?.config?.[gameName]?.abbr));
+
+handle('getPulls', (query) => pulls.getPulls(query));
+
+handle('fetchPulls', (query) => pulls.fetchPulls(query, (progress) => sendToWindow('pulls-import-progress', progress)));
+
+handle('savePulls', (payload) => pulls.savePulls(payload));
+
+handle('exportPulls', (query) => {
+    const file = pulls.exportPulls(query);
+
+    if (!file) return false;
+
+    return saveWithDialog({
+        defaultPath: path.join(app.getPath('documents'), file.fileName),
+        filters: [{ name: 'Pull history', extensions: ['json'] }],
+        contents: file.text,
+    });
+});
+
+handle('savePullsImage', ({ fileName, bytes }) =>
+    saveWithDialog({
+        defaultPath: path.join(app.getPath('pictures'), fileName),
+        filters: [{ name: 'PNG image', extensions: ['png'] }],
+        contents: Buffer.from(bytes),
+    }),
+);
 
 handle('loadSettings', () => ({ ...store.store, launchAtStartup: isLaunchAtStartup() }));
 

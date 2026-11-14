@@ -21,6 +21,13 @@
                 </button>
                 <button
                     class="view-btn"
+                    :class="{ active: currentView === 'pulls' }"
+                    @click="currentView = 'pulls'"
+                >
+                    <span>Pulls</span>
+                </button>
+                <button
+                    class="view-btn"
                     :class="{ active: currentView === 'schedule' }"
                     @click="currentView = 'schedule'"
                 >
@@ -81,7 +88,8 @@
         <SetupView v-else-if="currentView === 'setup'" @done="onSetupDone" />
         <TasksView v-else-if="currentView === 'tasks'" />
         <ScheduleView v-else-if="currentView === 'schedule'" />
-        <AppFooter v-if="currentView !== 'tasks'" />
+        <PullsView v-else-if="currentView === 'pulls'" />
+        <AppFooter v-if="!['tasks', 'pulls'].includes(currentView)" />
     </div>
 </template>
 
@@ -93,6 +101,7 @@ import.meta.glob('./styles/themes/*.css', { eager: true });
 import SetupView from './views/SetupView.vue';
 import TasksView from './views/TasksView.vue';
 import ScheduleView from './views/ScheduleView.vue';
+import PullsView from './views/PullsView.vue';
 import AppFooter from './components/AppFooter.vue';
 import NotificationCenter from './components/NotificationCenter.vue';
 import ConfirmDialogue from './components/ConfirmDialogue.vue';

@@ -17,6 +17,7 @@ export const KEYS = {
     gameTasks: `${PREFIX}game-tasks`,
     independentEvents: `${PREFIX}independent-events`,
     usagePing: `${PREFIX}usage-ping`,
+    items: (abbr) => `${PREFIX}items-${abbr}`,
 };
 
 export function read(key) {
@@ -84,6 +85,15 @@ export function createSettingsStore() {
             writeJson(KEYS.settings, next);
             data = next;
         },
+    };
+}
+
+const PULLS_PREFIX = `${PREFIX}pulls/`;
+
+export function createPullsStorage() {
+    return {
+        read: (name) => readJson(PULLS_PREFIX + name),
+        write: (name, data) => writeJson(PULLS_PREFIX + name, data),
     };
 }
 

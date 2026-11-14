@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { customGameAbbr, formatCountdown, formatDuration, slugify, thumbnailPath } from '../../src/shared/format.js';
+import {
+    customGameAbbr,
+    formatCountdown,
+    formatDuration,
+    formatTimeAgo,
+    slugify,
+    thumbnailPath,
+} from '../../src/shared/format.js';
 
 describe('slugify', () => {
     it.each([
@@ -82,6 +89,25 @@ describe('formatDuration', () => {
         [MINUTE, '1 minute'],
     ])('%i → %s', (ms, text) => {
         expect(formatDuration(ms)).toBe(text);
+    });
+});
+
+describe('formatTimeAgo', () => {
+    const MINUTE = 60_000;
+    const HOUR = 60 * MINUTE;
+    const DAY = 24 * HOUR;
+
+    it.each([
+        [0, 'just now'],
+        [59_999, 'just now'],
+        [MINUTE, '1 minute ago'],
+        [45 * MINUTE, '45 minutes ago'],
+        [HOUR + 30 * MINUTE, '1 hour ago'],
+        [23 * HOUR, '23 hours ago'],
+        [DAY, '1 day ago'],
+        [12 * DAY + 5 * HOUR, '12 days ago'],
+    ])('%i ms -> %s', (ms, text) => {
+        expect(formatTimeAgo(ms)).toBe(text);
     });
 });
 

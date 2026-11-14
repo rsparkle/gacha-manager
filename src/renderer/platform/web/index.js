@@ -4,10 +4,21 @@ import { createDeadlineNotifier } from '../../../shared/deadlineNotifier.js';
 import { createGameDataLoader } from '../../../shared/gameDataLoader.js';
 import { GAME_DATA_REFRESH_MS, USAGE_URL } from '../../../shared/remote.js';
 import { createUsagePing } from '../../../shared/usagePing.js';
-import { downloadTextFile, pickTextFile } from './files.js';
+import { downloadBlob, downloadTextFile, pickTextFile } from './files.js';
 import { createImageResolver } from './images.js';
 import { ensurePermission, showNotification } from './notifications.js';
-import { KEYS, createAccountsStorage, createSettingsStore, read, readJson, write, writeJson } from './storage.js';
+import { createPullService } from '../../../shared/pulls/pullService.js';
+import { createItemsLoader } from '../../../shared/pulls/items.js';
+import {
+    KEYS,
+    createAccountsStorage,
+    createPullsStorage,
+    createSettingsStore,
+    read,
+    readJson,
+    write,
+    writeJson,
+} from './storage.js';
 
 const settings = createSettingsStore();
 const gameDataListeners = new Set();
@@ -44,6 +55,17 @@ const gameData = createGameDataLoader({
         accounts.setGameData(data);
         emit(gameDataListeners);
     },
+});
+
+const pulls = createPullService({
+    storage: createPullsStorage(),
+    appVersion: __APP_VERSION__,
+    getAbbr: (gameName) => gameData.current?.config?.[gameName]?.abbr,
+});
+
+const items = createItemsLoader({
+    readCache: (abbr) => readJson(KEYS.items(abbr)),
+    writeCache: (abbr, data) => writeJson(KEYS.items(abbr), data),
 });
 
 function reloadFromOtherTab(event) {
@@ -169,6 +191,49 @@ export default {
             return true;
         },
         onExternalChange: subscribe(externalChangeListeners),
+    },
+
+    items: {
+        get: async (gameName) => {
+            await ready();
+
+            return structuredClone(await items.get(gameData.current?.config?.[gameName]?.abbr));
+        },
+    },
+
+    pulls: {
+        get: async (query) => {
+            await ready();
+
+            return structuredClone(pulls.getPulls(query));
+        },
+        fetch: async (query) => {
+            await ready();
+
+            return pulls.fetchPulls(query);
+        },
+        save: async (payload) => {
+            await ready();
+
+            return pulls.savePulls(payload);
+        },
+        exportToFile: async (query) => {
+            await ready();
+
+            const file = pulls.exportPulls(query);
+
+            if (!file) return false;
+
+            downloadTextFile(file.fileName, file.text);
+
+            return true;
+        },
+        saveImage: async ({ fileName, bytes }) => {
+            downloadBlob(fileName, new Blob([bytes], { type: 'image/png' }));
+
+            return true;
+        },
+        onImportProgress: () => () => {},
     },
 
     settings: {

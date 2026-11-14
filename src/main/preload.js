@@ -33,6 +33,14 @@ contextBridge.exposeInMainWorld('api', {
     importAccounts: invoke('importAccounts'),
     onDailiesCompleted: subscribe('dailies-completed'),
 
+    getItems: invoke('getItems'),
+    getPulls: invoke('getPulls'),
+    fetchPulls: invoke('fetchPulls'),
+    savePulls: invoke('savePulls'),
+    exportPulls: invoke('exportPulls'),
+    savePullsImage: invoke('savePullsImage'),
+    onPullsImportProgress: subscribe('pulls-import-progress'),
+
     loadSettings: invoke('loadSettings'),
     saveSettings: invoke('saveSettings'),
 

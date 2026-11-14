@@ -4,104 +4,6 @@
     padding-top: calc(44px + var(--titlebar-h));
 }
 
-.sidebar {
-    width: 220px;
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    padding: 22px 0 12px;
-    background: var(--panel);
-    border-right: 1px solid var(--border);
-}
-
-.sidebar-title {
-    margin: 0 16px 10px;
-    padding-bottom: 10px;
-    color: var(--muted);
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.game-list {
-    flex: 1;
-    overflow-y: auto;
-}
-
-.game-item {
-    display: grid;
-    position: relative;
-    grid-template-areas: 'name orb';
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    min-height: 46px;
-    margin: 3px 10px;
-    padding: 12px 12px 12px 16px;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: background-color 120ms ease;
-}
-
-.game-item:hover {
-    background: var(--panel-hover);
-}
-
-.game-item.active::before {
-    content: '';
-    position: absolute;
-    left: -7px;
-    top: 50%;
-    width: 3px;
-    height: 18px;
-    transform: translateY(-50%);
-    border-radius: 0 3px 3px 0;
-    background: var(--accent);
-}
-
-.game-name-row {
-    grid-area: name;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-}
-
-.game-item-icon {
-    width: 26px;
-    height: 26px;
-    flex-shrink: 0;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    object-fit: cover;
-    transition: border-color 120ms ease;
-}
-
-.game-item.active .game-item-icon {
-    border-color: var(--accent);
-}
-
-.game-item-abbr {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-color: color-mix(in srgb, var(--game-color) 45%, var(--border));
-    background: color-mix(in srgb, var(--game-color) 16%, var(--panel));
-    color: var(--game-color);
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-}
-
-.game-name {
-    margin: 0;
-    overflow: hidden;
-    color: var(--text);
-    font-size: 13px;
-    font-weight: 600;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
 .urgent-orb {
     grid-area: orb;
     width: 8px;
@@ -181,54 +83,6 @@
     display: none;
 }
 
-.main,
-.main-inner {
-    min-width: 0;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-
-.main {
-    background: var(--bg);
-}
-
-.hero {
-    position: relative;
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 22px;
-    min-height: 150px;
-    padding: 26px 28px 12px;
-    background: var(--hero-bg);
-    border-bottom: 1px solid var(--border);
-}
-
-.hero::after {
-    content: '';
-    position: absolute;
-    inset: auto 0 0;
-    height: 65%;
-    background: linear-gradient(to bottom, transparent, var(--hero-fade));
-    pointer-events: none;
-}
-
-.hero-img {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    height: 100%;
-    max-width: 52%;
-    object-fit: contain;
-    object-position: right bottom;
-    pointer-events: none;
-    user-select: none;
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 24%);
-    mask-image: linear-gradient(to right, transparent 0%, #000 24%);
-}
-
 .maintenance-warning {
     display: flex;
     align-items: center;
@@ -266,15 +120,6 @@
     background: currentColor;
 }
 
-.hero-title-row {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    margin-left: -6px;
-}
-
 .btn-favorite {
     display: flex;
     flex-shrink: 0;
@@ -300,16 +145,6 @@
 
 .btn-favorite.active {
     color: var(--accent);
-}
-
-.hero-title {
-    position: relative;
-    z-index: 1;
-    margin: 0;
-    color: var(--text);
-    font-size: 27px;
-    font-weight: 700;
-    letter-spacing: -0.025em;
 }
 
 .hero-title--editable {
@@ -588,24 +423,6 @@
     color: var(--accent);
 }
 
-.account-nav {
-    display: flex;
-    align-items: stretch;
-    flex-shrink: 0;
-    padding: 0 28px;
-    overflow: hidden;
-    background: var(--panel);
-    border-bottom: 1px solid var(--border);
-}
-
-.account-nav-list {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-}
-
 .monthly-sub {
     display: flex;
     align-items: center;
@@ -626,38 +443,6 @@
 .monthly-sub-urgent {
     color: var(--urgent);
     font-weight: 700;
-}
-
-.account-tab,
-.account-tab-add {
-    flex-shrink: 0;
-    margin-bottom: -1px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--muted2);
-    cursor: pointer;
-}
-
-.account-tab {
-    padding: 12px 18px;
-    font-size: 12px;
-}
-
-.account-tab:hover,
-.account-tab-add:hover {
-    color: var(--text);
-}
-
-.account-tab.active {
-    border-bottom-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
-    color: var(--accent);
-}
-
-.account-tab-add {
-    padding: 8px 12px;
-    font-size: 16px;
 }
 
 .account-label-input {
@@ -967,14 +752,11 @@
     background: var(--done);
 }
 
-.game-item:focus-visible,
 .add-game:focus-visible,
 .btn-icon:focus-visible,
 .btn-favorite:focus-visible,
 .btn-edit:focus-visible,
 .btn-delete:focus-visible,
-.account-tab:focus-visible,
-.account-tab-add:focus-visible,
 .task:focus-visible,
 .task-card-add:focus-visible,
 .task-action:focus-visible,
@@ -991,10 +773,6 @@
 }
 
 @media (max-width: 900px) {
-    .sidebar {
-        width: 190px;
-    }
-
     .tasks-area {
         grid-template-columns: 1fr;
     }
@@ -1007,75 +785,10 @@
         min-height: 100dvh;
     }
 
-    .main,
-    .main-inner {
-        flex: none;
-        overflow: visible;
-    }
-
-    .main-inner {
-        min-height: calc(100dvh - 96px - var(--titlebar-h));
-    }
-
     .tasks-scroll {
         flex: 1;
         overflow: visible;
         background-size: auto 100dvh;
-    }
-
-    .sidebar {
-        position: relative;
-        z-index: 20;
-        width: auto;
-        flex-direction: row;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 8px;
-        border-right: 0;
-        border-bottom: 1px solid var(--border);
-    }
-
-    .sidebar-title {
-        display: none;
-    }
-
-    .game-list {
-        min-width: 0;
-        display: flex;
-        gap: 4px;
-        overflow-x: auto;
-        overflow-y: hidden;
-        scrollbar-width: none;
-    }
-
-    .game-list::-webkit-scrollbar {
-        display: none;
-    }
-
-    .game-item {
-        display: flex;
-        flex-shrink: 0;
-        min-height: 0;
-        margin: 0;
-        padding: 5px;
-    }
-
-    .game-item.active {
-        background: var(--panel-selected);
-    }
-
-    .game-item.active::before {
-        display: none;
-    }
-
-    .game-item-icon {
-        width: 34px;
-        height: 34px;
-        border-radius: 8px;
-    }
-
-    .game-name {
-        display: none;
     }
 
     .urgent-orb {
@@ -1138,22 +851,6 @@
         font-size: 13px;
     }
 
-    .hero {
-        gap: 10px;
-        min-height: 0;
-        padding: 12px 14px 10px;
-    }
-
-    .hero-img {
-        max-width: 55%;
-        opacity: 0.7;
-    }
-
-    .hero-title-row {
-        padding-right: 96px;
-        margin-left: -5px;
-    }
-
     .btn-favorite {
         width: 26px;
         height: 26px;
@@ -1162,14 +859,6 @@
     .btn-favorite svg {
         width: 15px;
         height: 15px;
-    }
-
-    .hero-title {
-        min-width: 0;
-        overflow: hidden;
-        font-size: 18px;
-        white-space: nowrap;
-        text-overflow: ellipsis;
     }
 
     .hero-title-input {
@@ -1294,22 +983,6 @@
     .server-picker-item {
         padding: 11px 12px;
         font-size: 12px;
-    }
-
-    .account-nav {
-        padding: 0 8px;
-    }
-
-    .account-nav-list {
-        scrollbar-width: none;
-    }
-
-    .account-nav-list::-webkit-scrollbar {
-        display: none;
-    }
-
-    .account-tab {
-        padding: 12px 14px;
     }
 
     .monthly-sub {

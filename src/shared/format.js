@@ -37,6 +37,22 @@ export function formatDuration(ms) {
         .join(' ');
 }
 
+export function formatTimeAgo(ms) {
+    const units = [
+        [DAY, 'day'],
+        [HOUR, 'hour'],
+        [MINUTE, 'minute'],
+    ];
+
+    for (const [size, unit] of units) {
+        const amount = Math.floor(ms / size);
+
+        if (amount > 0) return `${amount} ${unit}${amount === 1 ? '' : 's'} ago`;
+    }
+
+    return 'just now';
+}
+
 export function customGameAbbr(name) {
     const words = String(name ?? '')
         .trim()
@@ -49,3 +65,5 @@ export function customGameAbbr(name) {
 
     return abbr.slice(0, 3).toUpperCase();
 }
+
+export const gameLabel = (game) => game.displayName ?? game.name;
