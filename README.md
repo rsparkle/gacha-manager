@@ -33,7 +33,7 @@ The web version has every feature except Game Detection, which is desktop-only. 
 - **Multi-Server Support:** Every server of every game is supported. This means that reset times will accurately match the account's region.
 
 ### Tasks
-<img width="900" alt="Task list with dailies, weeklies and reset countdowns" src="https://github.com/user-attachments/assets/5e751ed2-4ac6-438a-9f3d-608c761aad20" />
+<img width="1280" height="763" alt="Task list with dailies, weeklies and reset countdowns" src="https://github.com/user-attachments/assets/fd718b11-cdcf-4a09-8c3f-969fbd4ad02d" />
 
 - **Per-Game Task Tracking:** Track dailies, weeklies, events and more for each game.
 - **Multi-Account Support:** You can add as many accounts as you want, each with their own server, UID and label.
@@ -42,11 +42,13 @@ The web version has every feature except Game Detection, which is desktop-only. 
 - **Game Detection** *(desktop only)*: Optionally completes your dailies automatically while the game is running.
 
 ### Schedule
-<img width="900" alt="Calendar showing patch releases, banners and livestreams" src="https://github.com/user-attachments/assets/80de01a5-74e5-47c6-b6c1-29a48236e964" />
+<img width="1280" height="761" alt="Calendar showing patch releases, banners and livestreams" src="https://github.com/user-attachments/assets/921f16b0-d34f-4d9b-b258-3ceb524c05da" />
 
 - **Patch Calendar:** Releases, drip marketing, character trailers and livestreams with countdowns. A server-selection is included for non-global events, like some 2nd phase events.
 
 ### Pulls
+<img width="1279" height="761" alt="Pull tracker with badges, statistics, pull planner and history" src="https://github.com/user-attachments/assets/43bb1a60-4ea9-4607-9849-75d01804feba" />
+
 - **Pull History:** Track your wish/warp/signal history for Genshin Impact, Honkai: Star Rail, Zenless Zone Zero and Neverness To Everness, per account.
 - **Easy Import:** Import straight from the game *(desktop only, certain games)*, or from a file exported by major pull websites.
 - **Stats and Charts:** Pity per banner, pulls per patch, pity trail, pity histogram and a luck line.
