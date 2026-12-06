@@ -619,13 +619,7 @@ const gameNameEdit = useInlineEdit({ read: () => selectedGame.value?.displayName
 
 const currentGameConfig = computed(() => gameConfig.value?.[selectedGame.value?.name]);
 
-const hasNewCodes = computed(() =>
-    hasUnseenCodes(
-        gameConfig.value,
-        settings.value.seenCodes,
-        trackedGames.value,
-    ),
-);
+const hasNewCodes = computed(() => hasUnseenCodes(gameConfig.value, settings.value.seenCodes, trackedGames.value));
 
 const trackedGames = computed(() => accountsPerGame.value.filter((game) => game.accounts.length > 0));
 
