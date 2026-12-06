@@ -61,4 +61,12 @@ function read(data, { uid, servers }) {
     };
 }
 
-export default { label: 'Star Rail Station', url: 'https://starrailstation.com', games: ['hkrpg'], extensions: ['.dat'], decode, detect, read };
+export default {
+    label: 'Star Rail Station',
+    url: 'https://starrailstation.com',
+    games: ['hkrpg'],
+    extensions: ['.dat'],
+    decode,
+    detect,
+    read,
+};

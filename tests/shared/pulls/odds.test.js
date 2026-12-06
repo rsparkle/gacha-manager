@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import {
-    bannerOdds,
-    chanceWithin,
-    expectedPity,
-    formatChance,
-    rateAt,
-    softPityText,
-    worstCaseText,
-} from '../../../src/shared/pulls/odds.js';
+import { expectedPity, lossCost, pityAtOdds, pityOdds, rateAt } from '../../../src/shared/pulls/odds.js';
+import { averagePulls, planCurve } from '../../../src/shared/pulls/planner.js';
+import { formatChance } from '../../../src/shared/pulls/format.js';
 
 const character = { hard: 90, soft: 74, base: 0.006 };
-const weapon = { hard: 80, soft: 63, base: 0.007 };
+const nteArc = { hard: 60, featuredHard: 80, base: 0.03, rateUp: '25:75', guarantee: false };
 
 describe('rateAt', () => {
     it('uses the base rate before soft pity and ramps to 100% at hard pity', () => {
@@ -20,15 +14,48 @@ describe('rateAt', () => {
         expect(rateAt(character, 90)).toBe(1);
     });
 
+    it('uses a fixed step when the rule gives one', () => {
+        const stepped = { ...character, step: 0.06 };
+
+        expect(rateAt(stepped, 74)).toBeCloseTo(0.066);
+        expect(rateAt(stepped, 89)).toBeCloseTo(0.966);
+        expect(rateAt(stepped, 90)).toBe(1);
+    });
+
+    it('holds a flat plateau rate from soft pity', () => {
+        const board = { hard: 90, soft: 71, base: 0.0099, plateau: 0.1959 };
+
+        expect(rateAt(board, 70)).toBe(0.0099);
+        expect(rateAt(board, 71)).toBe(0.1959);
+        expect(rateAt(board, 89)).toBe(0.1959);
+        expect(rateAt(board, 90)).toBe(1);
+    });
+
     it('stays flat without soft pity', () => {
         expect(rateAt({ hard: 50 }, 49)).toBe(0.006);
         expect(rateAt({ hard: 50 }, 50)).toBe(1);
     });
 });
 
-describe('chanceWithin', () => {
-    it('matches the flat rate before soft pity', () => {
-        expect(chanceWithin(character, 10, 10)).toBeCloseTo(1 - 0.994 ** 10);
+describe('pityAtOdds', () => {
+    it('finds the first pity reached less often than the given chance', () => {
+        const stepped = { ...character, step: 0.06 };
+
+        expect([0.02, 0.01, 0.003].map((chance) => pityAtOdds(stepped, chance))).toEqual([83, 84, 85]);
+    });
+
+    it('stops at hard pity', () => {
+        expect(pityAtOdds({ hard: 50 }, 0.001)).toBe(50);
+    });
+});
+
+describe('pityOdds', () => {
+    it('gives the chance of each pity, summing to 1 by hard pity', () => {
+        const odds = pityOdds(character);
+
+        expect(odds).toHaveLength(90);
+        expect(odds[0]).toBe(0.006);
+        expect(odds.reduce((sum, chance) => sum + chance, 0)).toBeCloseTo(1, 10);
     });
 });
 
@@ -41,45 +68,31 @@ describe('expectedPity', () => {
     it('needs hard pity', () => {
         expect(expectedPity({})).toBeNull();
     });
-});
 
-describe('bannerOdds', () => {
-    it('gives next ten, soft pity and worst case', () => {
-        const odds = bannerOdds(character, 10, 160);
-
-        expect(formatChance(odds.nextTen)).toBe('5.8%');
-        expect(odds.softIn).toBe(64);
-        expect(formatChance(odds.beforeSoft)).toBe('32%');
-        expect([odds.worstPulls, odds.worstCost]).toEqual([80, 12800]);
-    });
-
-    it('uses the weapon base rate', () => {
-        expect(formatChance(bannerOdds(weapon, 34).nextTen)).toBe('6.8%');
-    });
-
-    it('has no soft pity chance once inside it', () => {
-        const odds = bannerOdds(character, 80);
-
-        expect(odds.softIn).toBe(0);
-        expect(odds.beforeSoft).toBeNull();
-        expect(odds.nextTen).toBe(1);
-    });
-
-    it('is empty without hard pity', () => {
-        expect(bannerOdds(null, 0)).toBeNull();
+    it('counts the tops forced by the featured pity', () => {
+        expect(1 / expectedPity(nteArc)).toBeCloseTo(0.0419, 3);
     });
 });
 
-describe('odds text', () => {
-    it('describes how far soft pity is', () => {
-        expect(softPityText({ softIn: null })).toBe('-');
-        expect(softPityText({ softIn: 1 })).toBe('Active');
-        expect(softPityText({ softIn: 12 })).toBe('12 pulls');
+describe('lossCost', () => {
+    it('is the expected pulls to the featured item from the featured pity after a loss', () => {
+        expect(lossCost(nteArc, 0)).toBeCloseTo(averagePulls(planCurve(nteArc)), 6);
+        expect(lossCost(nteArc, 5)).toBeCloseTo(56.9, 1);
+        expect(lossCost(nteArc, 75)).toBeCloseTo(4.9, 1);
+        expect(lossCost(nteArc, 79)).toBe(1);
     });
 
-    it('describes the worst case with or without a cost', () => {
-        expect(worstCaseText({ worstPulls: 90, worstCost: null })).toBe('90 pulls');
-        expect(worstCaseText({ worstPulls: 90, worstCost: 14400 })).toBe('90 pulls · 14,400');
-        expect(worstCaseText({ worstPulls: 90, worstCost: 14400 }, 'Primogems')).toBe('90 pulls · 14,400 Primogems');
+    it('only applies without a loss guarantee and with featured pity', () => {
+        expect(lossCost(character, 5)).toBeNull();
+        expect(lossCost({ ...nteArc, guarantee: true }, 5)).toBeNull();
+    });
+});
+
+describe('formatChance', () => {
+    it('keeps a decimal under 10% and rounds near-certain to 100%', () => {
+        expect(formatChance(0.058)).toBe('5.8%');
+        expect(formatChance(0.32)).toBe('32%');
+        expect(formatChance(0.9996)).toBe('100%');
+        expect(formatChance(null)).toBe('-');
     });
 });

@@ -7,6 +7,12 @@ const { createNotification } = useNotification();
 
 const settings = ref({});
 const showSettings = ref(false);
+const settingsFocus = ref(null);
+
+const openSettings = (section = null) => {
+    settingsFocus.value = section;
+    showSettings.value = true;
+};
 
 async function loadSettings() {
     let stored = {};
@@ -60,5 +66,5 @@ export function useSettings() {
         if (map[gameId].length === 0) delete map[gameId];
     }
 
-    return { settings, showSettings, saveSettings, loadSettings, toggleSetting };
+    return { settings, showSettings, settingsFocus, openSettings, saveSettings, loadSettings, toggleSetting };
 }

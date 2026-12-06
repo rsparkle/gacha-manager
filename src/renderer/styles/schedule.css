@@ -115,8 +115,32 @@
 .schedule-nav {
     display: flex;
     align-items: stretch;
-    flex-wrap: wrap;
     gap: 6px;
+}
+
+.schedule-nav-games {
+    display: flex;
+    flex-shrink: 0;
+    align-items: stretch;
+    gap: 6px;
+}
+
+.schedule-nav-games--hidden {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: max-content;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.game-badge--filter {
+    --gc: var(--accent);
+    color: var(--muted2);
+}
+
+.game-badge--filter:hover {
+    color: var(--accent);
 }
 
 .game-badge {
@@ -234,17 +258,28 @@
     position: relative;
     border-right: 1px solid var(--border);
     background: var(--card-solid);
-    transition:
-        background-color 120ms ease,
-        box-shadow 120ms ease;
+    transition: background-color 120ms ease;
 }
 
 .cell:last-child {
     border-right: none;
 }
 
+.cell::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 1px transparent;
+    transition: box-shadow 120ms ease;
+}
+
 .cell:hover {
     background: var(--panel-hover);
+}
+
+.cell:not(.today):hover::after {
     box-shadow: inset 0 0 0 1px var(--border-hover);
 }
 
@@ -253,7 +288,7 @@
     pointer-events: none;
 }
 
-.cell.today {
+.cell.today::after {
     box-shadow: inset 0 0 0 2px var(--accent);
 }
 
@@ -417,6 +452,55 @@
 
 .event-short-label {
     min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.events-more {
+    flex: 0 0 100%;
+    height: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    color: var(--muted2);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: default;
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease,
+        color 120ms ease;
+}
+
+.events-more:hover,
+.events-more:focus-visible {
+    border-color: var(--accent);
+    background: var(--panel-hover);
+    color: var(--text);
+    outline: none;
+}
+
+.schedule-more-popover {
+    position: fixed;
+    z-index: 9998;
+    width: 200px;
+    max-height: min(320px, calc(100vh - 24px));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 8px;
+    overflow-y: auto;
+    border: 1px solid var(--border-hover);
+    border-radius: 10px;
+    background: var(--card-solid);
+    box-shadow: var(--shadow-popover);
 }
 
 .schedule-event-tooltip {
@@ -813,6 +897,10 @@
         display: none;
     }
 
+    .schedule-nav-games {
+        gap: 4px;
+    }
+
     .game-badge {
         flex-shrink: 0;
         padding: 5px;
@@ -858,6 +946,9 @@
 
     .cell:not(.today):hover {
         background: var(--card-solid);
+    }
+
+    .cell:not(.today):hover::after {
         box-shadow: none;
     }
 

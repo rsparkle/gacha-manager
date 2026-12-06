@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { earnBadges } from '../../../src/shared/pulls/badges.js';
+import { badgeGuide, earnBadges } from '../../../src/shared/pulls/badges.js';
 
-const rule = { hard: 90, soft: 74, rateUp: '50:50' };
+const rule = { hard: 90, soft: 74, base: 0.006, step: 0.06, rateUp: '50:50' };
 const banners = [
-    { id: 'character', characters: true, rule },
-    { id: 'weapon', rule: { hard: 80, soft: 63 } },
+    { id: 'character', group: 'character', limited: true, rule },
+    { id: 'weapon', group: 'weapon', limited: true, rule: { hard: 80, soft: 63 } },
+    { id: 'standard', group: 'both', rule: { hard: 90, soft: 74 } },
 ];
 const periods = { kind: 'patch', list: [{ label: '1.0' }, { label: '1.1' }, { label: '1.2' }, { label: '1.3' }] };
 
@@ -24,68 +25,143 @@ const top = (name, pity, kind, time = '2026-01-01 12:00:00', period = 0) => ({
 const badgesOf = (pulls) =>
     Object.fromEntries(earnBadges({ pulls, banners, periods, now: Date.parse('2026-02-01') }).map((b) => [b.id, b]));
 
+describe('badgeGuide', () => {
+    it('groups every badge by what it counts', () => {
+        const guide = badgeGuide({ banners, periods });
+        const badges = Object.fromEntries(guide.flatMap((group) => group.badges.map((b) => [b.id, b])));
+        const labels = (id) => badges[id].tiers.map((tier) => tier?.label ?? null);
+
+        expect(guide.map((group) => group.id)).toEqual(['featured', 'lost', 'tops', 'pulls']);
+        expect(guide.find((group) => group.id === 'tops').title).toBe('Limited 5★');
+        expect(Object.keys(badges)).toHaveLength(earnBadges({ pulls: [], banners, periods }).length);
+        expect(badges['first-try'].hint).toBe('5★ at pity');
+        expect(labels('first-try')).toEqual(['3', '2', '1']);
+        expect(labels('rock-bottom')).toEqual(['83', '84', '85+']);
+        expect(badges['early-bird'].hint).toBe('Total 5★ at pity 1-30');
+        expect(labels('double-gold')).toEqual([null, '2', '3']);
+        expect(badges.saver.hint).toBe('Patches skipped in a row');
+        expect(labels('thousand-club')).toEqual(['1,000', '5,000', '10,000']);
+    });
+
+    it('hides 50:50 badges and empty groups when no banner can be lost', () => {
+        const noCoin = banners.map((banner) => ({ ...banner, rule: { hard: banner.rule.hard } }));
+        const guide = badgeGuide({ banners: noCoin, periods });
+        const ids = guide.flatMap((group) => group.badges.map((b) => b.id));
+        const earned = earnBadges({ pulls: [], banners: noCoin, periods }).map((b) => b.id);
+
+        expect(guide.map((group) => group.id)).toEqual(['featured', 'tops', 'pulls']);
+        expect(ids).not.toContain('lucky-coin');
+        expect(ids).not.toContain('cursed-coin');
+        expect(ids).not.toContain('deja-vu');
+        expect([...earned].sort()).toEqual([...ids].sort());
+    });
+
+    it('marks each tier with the rarity it earns', () => {
+        const guide = badgeGuide({ banners, periods });
+        const doubleGold = guide.flatMap((group) => group.badges).find((b) => b.id === 'double-gold');
+
+        expect(doubleGold.tiers.map((tier) => tier?.rarity ?? null)).toEqual([null, 4, 5]);
+    });
+});
+
 describe('earnBadges', () => {
-    it('describes the goal of badges not earned yet', () => {
+    it('leaves details empty for badges not earned yet', () => {
         const badges = badgesOf([0, 1, 2, 3].flatMap((period) => filler(1, undefined, period)));
 
-        expect(badges['double-gold']).toMatchObject({
-            earned: false,
-            level: 0,
-            token: '2',
-            detail: 'Two 5★ in one ten-pull',
-            next: 'Two 5★ in one ten-pull',
-        });
-        expect(badges['rock-bottom']).toMatchObject({ token: '84', detail: 'A 5★ at pity 84+', tiers: 3 });
-        expect(badges['first-try']).toMatchObject({ title: 'Quick draw', detail: 'A 5★ at pity 5 or lower' });
+        expect(badges['double-gold']).toMatchObject({ earned: false, level: 0, rarity: 0, detail: null, pull: null });
+        expect(badges['first-try'].title).toBe('Third try');
         expect(badges['night-owl']).toBeUndefined();
         expect(Object.values(badges).every((badge) => !badge.earned)).toBe(true);
     });
 
-    it('evolves first try from quick draw to repeated pity 1', () => {
-        expect(badgesOf([top('Keqing', 4, 'won')])['first-try']).toMatchObject({
-            title: 'Quick draw',
+    it('evolves first try from third to first try', () => {
+        expect(badgesOf([top('Keqing', 4, 'won')])['first-try'].earned).toBe(false);
+        expect(badgesOf([top('Keqing', 3, 'won')])['first-try']).toMatchObject({
+            title: 'Third try',
             level: 1,
             rarity: 3,
-            detail: 'Keqing at pity 4',
-            next: 'A 5★ at pity 1',
+            detail: 'Keqing at pity 3',
         });
-        expect(badgesOf([top('Nahida', 1, 'won')])['first-try']).toMatchObject({
-            title: 'First try',
+        expect(badgesOf([top('Qiqi', 1, 'lost')])['first-try'].earned).toBe(false);
+        expect(badgesOf([top('Mona', 2, 'guaranteed'), top('Keqing', 3, 'won')])['first-try']).toMatchObject({
+            title: 'Second try',
             level: 2,
             rarity: 4,
+            detail: 'Mona at pity 2',
+        });
+        expect(badgesOf([top('Nahida', 1, 'won'), top('Mona', 2, 'guaranteed')])['first-try']).toMatchObject({
+            title: 'First try',
+            level: 3,
+            rarity: 5,
             detail: 'Nahida at pity 1',
-            next: 'Five 5★ at pity 1',
         });
     });
 
     it('earns luck badges naming the latest pull', () => {
-        const badges = badgesOf([top('Nahida', 1, 'won'), top('Furina', 1, 'won')]);
+        const badges = badgesOf([top('Nahida', 1, 'won'), top('Furina', 1, 'won'), top('Xiao', 12, 'won')]);
 
-        expect(badges['first-try']).toMatchObject({ level: 2, rarity: 4, token: 'x2', detail: 'Furina at pity 1' });
-        expect(badges['early-bird']).toMatchObject({ level: 1, rarity: 3, token: '2', detail: 'Pity 1 for Furina' });
-        expect(badges['double-gold']).toMatchObject({ earned: true, level: 1, rarity: 4, token: '2' });
+        expect(badges['first-try']).toMatchObject({ level: 3, detail: 'Furina at pity 1' });
+        expect(badges['early-bird']).toMatchObject({ level: 1, rarity: 3, detail: '3x 5★ at pity 1-30' });
+        expect(badges['double-gold']).toMatchObject({ earned: true, level: 2, rarity: 5 });
     });
 
-    it('names a non-standard banner pull in early bird when there is one', () => {
-        const standard = { ...top('Bronya', 14, null), bannerId: 'standard' };
+    it('leaves lost 50:50s out of positive pity badges', () => {
+        const badges = badgesOf([top('Qiqi', 2, 'lost'), top('Diluc', 12, 'lost'), top('Jean', 88, 'lost')]);
+
+        expect(badges['first-try'].earned).toBe(false);
+        expect(badges['early-bird'].earned).toBe(false);
+        expect(badges['rock-bottom'].earned).toBe(false);
+    });
+
+    it('leaves weapon banners out of badges that name items', () => {
+        const weapon = (pity, kind = 'won') => ({ ...top('Aqua Simulacra', pity, kind), bannerId: 'weapon' });
+        const badges = badgesOf([weapon(1), weapon(10), weapon(75, 'lost'), weapon(75, 'lost'), weapon(75, 'lost')]);
+
+        expect(badges['first-try'].earned).toBe(false);
+        expect(badges['early-bird'].earned).toBe(false);
+        expect(badges['deja-vu'].earned).toBe(false);
+        expect(badges['rock-bottom'].earned).toBe(false);
+    });
+
+    it('ignores standard banner pulls', () => {
+        const standard = { ...top('Bronya', 1, null), bannerId: 'standard' };
         const badges = badgesOf([top('Cyrene', 18, 'won'), standard]);
 
-        expect(badges['early-bird']).toMatchObject({ token: '2', detail: 'Pity 18 for Cyrene' });
-        expect(badgesOf([standard])['early-bird'].detail).toBe('Pity 14 for Bronya');
+        expect(badges['early-bird']).toMatchObject({ detail: '1x 5★ at pity 1-30' });
+        expect(badges['first-try'].earned).toBe(false);
+        expect(badgesOf([standard])['early-bird'].earned).toBe(false);
+        expect(
+            badgesOf([...filler(1200, '2023-06-01 12:00:00')].map((pull) => ({ ...pull, bannerId: 'standard' }))),
+        ).toMatchObject({
+            'thousand-club': { earned: false },
+            veteran: { earned: false },
+            'big-day': { earned: false },
+        });
     });
 
-    it('leaves standard units out of déjà vu', () => {
+    it('counts only lost 50:50s for déjà vu', () => {
         const standard = (name) => ({ ...top(name, 80, null), bannerId: 'standard' });
 
         expect(badgesOf([standard('Qiqi'), standard('Qiqi'), standard('Qiqi')])['deja-vu'].earned).toBe(false);
         expect(
+            badgesOf([top('Furina', 80, 'won'), top('Furina', 80, 'won'), top('Furina', 80, 'guaranteed')])['deja-vu']
+                .earned,
+        ).toBe(false);
+        expect(
             badgesOf([standard('Qiqi'), top('Qiqi', 80, 'lost'), top('Qiqi', 80, 'lost'), top('Qiqi', 80, 'lost')])[
                 'deja-vu'
             ],
-        ).toMatchObject({ earned: true, token: 'x3' });
+        ).toMatchObject({ earned: true, detail: '3x Qiqi' });
     });
 
-    it('earns coin streaks and climbs', () => {
+    it('counts only featured units for collector', () => {
+        const featured = Array.from({ length: 10 }, (_, index) => top(`Unit ${index}`, 80, 'won'));
+
+        expect(badgesOf(featured).collector).toMatchObject({ earned: true });
+        expect(badgesOf([...featured.slice(1), top('Qiqi', 80, 'lost')]).collector.earned).toBe(false);
+    });
+
+    it('earns coin streaks and rock bottom', () => {
         const badges = badgesOf([
             top('Diluc', 85, 'lost'),
             top('Qiqi', 90, 'lost'),
@@ -93,34 +169,37 @@ describe('earnBadges', () => {
             top('Mona', 80, 'lost'),
             top('Keqing', 82, 'lost'),
             top('Tighnari', 87, 'lost'),
+            top('Furina', 86, 'guaranteed'),
         ]);
 
-        expect(badges['cursed-coin']).toMatchObject({ earned: true, token: 'x6' });
+        expect(badges['cursed-coin']).toMatchObject({ earned: true });
         expect(badges['lucky-coin'].earned).toBe(false);
-        expect(badges['long-climb'].earned).toBe(false);
-        expect(badges['rock-bottom']).toMatchObject({ level: 3, rarity: 5, detail: 'Tighnari at pity 87', next: null });
-        expect(badges['gold-rush']).toMatchObject({ level: 2, rarity: 4, token: '6', detail: '6 5★ in 1.0' });
+        expect(badges['rock-bottom']).toMatchObject({ level: 3, rarity: 5, detail: 'Furina at pity 86' });
+        expect(badges['gold-rush']).toMatchObject({ level: 3, rarity: 5, detail: '7x 5★ in 1.0' });
     });
 
-    it('tiers rock bottom by pity 84, 85 and 86', () => {
-        expect(badgesOf([top('Diluc', 84, 'lost')])['rock-bottom'].level).toBe(1);
-        expect(badgesOf([top('Diluc', 85, 'lost')])['rock-bottom'].level).toBe(2);
-        expect(badgesOf([top('Diluc', 83, 'lost')])['rock-bottom'].level).toBe(0);
-        expect(badgesOf([top('Diluc', 84, 'lost')])['long-climb'].earned).toBe(false);
+    it('tiers rock bottom by the odds of reaching the pity', () => {
+        expect(badgesOf([top('Furina', 83, 'won')])['rock-bottom'].level).toBe(1);
+        expect(badgesOf([top('Furina', 84, 'won')])['rock-bottom'].level).toBe(2);
+        expect(badgesOf([top('Furina', 85, 'won')])['rock-bottom'].level).toBe(3);
+        expect(badgesOf([top('Furina', 82, 'won')])['rock-bottom'].level).toBe(0);
     });
 
-    it('only counts character banners for the long climb', () => {
-        const weapon = { ...top('Aqua Simulacra', 72, 'won'), bannerId: 'weapon' };
-        const standard = { ...top('Keqing', 81, null), bannerId: 'standard' };
+    it('moves rock bottom tiers with a flat plateau curve', () => {
+        const board = { hard: 90, soft: 71, base: 0.0099, plateau: 0.1959 };
+        const plateau = [{ id: 'character', group: 'character', limited: true, rule: board }];
+        const guide = badgeGuide({ banners: plateau, periods }).flatMap((group) => group.badges);
+        const earned = (pity) =>
+            earnBadges({ pulls: [top('Mint', pity, 'won')], banners: plateau, periods }).find(
+                (badge) => badge.id === 'rock-bottom',
+            ).level;
 
-        expect(badgesOf([weapon, standard])['long-climb']).toMatchObject({
-            earned: false,
-            detail: 'A character banner pull at pity 80-83',
-        });
-        expect(badgesOf([weapon, standard, top('Diluc', 81, 'lost')])['long-climb'].earned).toBe(false);
-        expect(badgesOf([top('Yunli', 81, 'won'), top('Diluc', 82, 'lost')])['long-climb'].detail).toBe(
-            'Pity 81 for Yunli',
-        );
+        expect(guide.find((badge) => badge.id === 'rock-bottom').tiers.map((tier) => tier.label)).toEqual([
+            '86',
+            '89',
+            '90',
+        ]);
+        expect([earned(85), earned(86), earned(89), earned(90)]).toEqual([0, 1, 2, 3]);
     });
 
     it('earns saver for empty patches between pulls', () => {
@@ -132,8 +211,39 @@ describe('earnBadges', () => {
     it('earns volume badges', () => {
         const badges = badgesOf(filler(1200, '2023-06-01 12:00:00'));
 
-        expect(badges['big-day']).toMatchObject({ level: 3, token: '1200' });
-        expect(badges.thousand).toMatchObject({ level: 1, token: '1.2k', next: '5,000 pulls' });
-        expect(badges.veteran).toMatchObject({ earned: true, token: '2y', detail: 'Pulling since Jun 2023' });
+        expect(badges['big-day']).toMatchObject({ level: 3 });
+        expect(badges['thousand-club']).toMatchObject({ level: 1 });
+        expect(badges.veteran).toMatchObject({ earned: true, detail: 'Pulling since Jun 2023' });
+    });
+});
+
+describe('glow-up', () => {
+    const cosmeticOf = (pull) => pull.itemType === 'cosmetic';
+    const cosmetic = (bannerId) => ({
+        bannerId,
+        itemType: 'cosmetic',
+        rank: null,
+        time: '2026-01-01 12:00:00',
+        period: 0,
+    });
+
+    it('only shows up for games with cosmetics', () => {
+        const ids = (options) =>
+            badgeGuide({ banners, periods, ...options }).flatMap((group) => group.badges.map((b) => b.id));
+
+        expect(ids({})).not.toContain('glow-up');
+        expect(ids({ cosmeticOf })).toContain('glow-up');
+        expect(earnBadges({ pulls: [], banners, periods }).map((b) => b.id)).not.toContain('glow-up');
+    });
+
+    it('counts cosmetics pulled on any banner', () => {
+        const pulls = [
+            ...Array.from({ length: 20 }, () => cosmetic('character')),
+            ...Array.from({ length: 6 }, () => cosmetic('standard')),
+            ...filler(20),
+        ];
+        const badge = earnBadges({ pulls, banners, periods, cosmeticOf }).find((b) => b.id === 'glow-up');
+
+        expect(badge).toMatchObject({ level: 2, detail: '26x cosmetics' });
     });
 });

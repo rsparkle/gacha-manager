@@ -1,35 +1,43 @@
-import { bannerStats } from './pity.js';
-import { defaultPoolOf } from './pullProcessor.js';
-import { expectedPity } from './odds.js';
-import { patchStartDate } from '../patches.js';
+import { averagePity, bannerStats, standardMatcher } from './pity.js';
+import { countsCoinFlips, isCharacterType, isLimited } from './banners.js';
+import { DEFAULT_TIMEZONE, countsAsPull, defaultPoolOf, timeFromUnix, unixFromTime } from './pullProcessor.js';
+import { expectedPity, featuredChance, lossCost, pityAtOdds, pityOdds } from './odds.js';
+import { dateOf, utcDay } from './format.js';
+import { maintenanceMinutes, patchStartDate } from '../patches.js';
+import { DAY, zonedInstant } from '../serverTime.js';
 
-export const dateOf = (time) => time.slice(0, 10);
+export const isTop = (pull) => pull.rank === 'top';
 
-export const PERIOD_PLURAL = { patch: 'patches', month: 'months' };
+export const isFlip = (pull) => pull.kind === 'won' || pull.kind === 'lost';
 
-export function rankName(rank) {
-    const label = rank?.label ?? '5★';
+export const topsOf = (pulls) => pulls.filter(isTop);
 
-    return label.includes('★') ? label : `${label}-rank`;
-}
+export const rulesOf = (banners) => new Map(banners.map((banner) => [banner.id, banner.rule]));
 
-export function rankPlural(rank) {
-    return rank?.plural ?? `${rankName(rank)}s`;
-}
-
-export function patchStarts(adapter, configPatches = []) {
+export function patchStarts(adapter, game = {}) {
     const starts = new Map(
-        Object.entries(adapter?.patches ?? {}).map(([version, start]) => [version, start.slice(0, 10)]),
+        Object.entries(adapter?.patches ?? {}).map(([version, start]) => [
+            version,
+            { start: start.slice(0, 10), at: Date.parse(start) / 1000 },
+        ]),
     );
+    const minutes = maintenanceMinutes(game ?? {})?.start ?? 0;
+    const zone = game?.global_utc_offset ?? DEFAULT_TIMEZONE;
 
-    for (const patch of configPatches ?? []) {
-        if (patch?.version_start) starts.set(patch.version, patchStartDate(patch));
+    for (const patch of game?.patches ?? []) {
+        if (!patch?.version_start) continue;
+
+        const start = patchStartDate(patch);
+
+        starts.set(patch.version, { start, at: zonedInstant(start, minutes, zone).getTime() / 1000 });
     }
 
-    return [...starts].map(([label, start]) => ({ label, start })).sort((a, b) => a.start.localeCompare(b.start));
+    return [...starts].map(([label, period]) => ({ label, ...period })).sort((a, b) => a.at - b.at);
 }
 
-function monthPeriods(from, to) {
+const startOf = (period, timezone) => period.at ?? unixFromTime(`${period.start} 00:00:00`, timezone);
+
+export function monthPeriods(from, to) {
     const periods = [];
     let [year, month] = from.split('-').map(Number);
     const [endYear, endMonth] = to.split('-').map(Number);
@@ -55,37 +63,52 @@ function monthPeriods(from, to) {
     return periods;
 }
 
-export function buildPeriods(starts, records, today) {
+export function buildPeriods(starts, records, { timezone = DEFAULT_TIMEZONE, now = Date.now() } = {}) {
     if (!records.length) return { kind: 'patch', list: [] };
 
-    const first = dateOf(records[0].time);
-    const last = [dateOf(records.at(-1).time), today].sort().at(-1);
-    const begun = starts.filter((period) => period.start <= last);
+    const first = unixFromTime(records[0].time, timezone);
+    const last = Math.max(unixFromTime(records.at(-1).time, timezone), Math.floor(now / 1000));
+    const begun = starts.filter((period) => startOf(period, timezone) <= last);
 
-    if (begun.length === 0) return { kind: 'month', list: monthPeriods(first, last) };
+    if (begun.length === 0) {
+        return {
+            kind: 'month',
+            list: monthPeriods(dateOf(records[0].time), dateOf(timeFromUnix(last * 1000, timezone))),
+        };
+    }
 
     const firstIndex = Math.max(
         0,
-        begun.findLastIndex((period) => period.start <= first),
+        begun.findLastIndex((period) => startOf(period, timezone) <= first),
     );
 
     return { kind: 'patch', list: begun.slice(firstIndex) };
 }
 
-function kindOf(outcome, rule) {
-    return rule?.rateUp && outcome ? outcome : 'other';
+function kindOf(outcome, banner) {
+    const rule = banner.pity?.top ?? null;
+
+    if (isLimited(banner) && rule && !rule.rateUp) return 'featured';
+    if (!rule?.rateUp || !outcome) return 'other';
+    if (!countsCoinFlips(banner) && outcome !== 'guaranteed') return 'other';
+
+    return outcome;
 }
 
-const summary = (rank) => ({ count: rank?.count ?? 0, pityAvg: rank?.pityAvg ?? null });
+const copiesOf = (adapter, banner, characters) => ({
+    characters,
+    copySymbol: adapter.copySymbols?.[characters ? 'character' : 'weapon'] ?? null,
+    maxCopies: banner.maxCopies ?? (characters ? 7 : 5),
+});
 
-export function analyzePulls(adapter, records, { periods = [], isStandard } = {}) {
+export function analyzePulls(adapter, records, { periods = [], isStandard, timezone } = {}) {
     const poolOf = adapter.poolOf ?? defaultPoolOf;
     const bannerByPool = new Map();
     const ranked = new Map();
     const banners = [];
 
     for (const banner of adapter.banners ?? []) {
-        const stats = bannerStats(adapter, banner, records, isStandard);
+        const stats = bannerStats(adapter, banner, records, isStandard, timezone);
         const top = stats.ranks.find((rank) => rank.id === 'top');
         const mid = stats.ranks.find((rank) => rank.id === 'mid');
         const rule = banner.pity?.top ?? null;
@@ -96,9 +119,10 @@ export function analyzePulls(adapter, records, { periods = [], isStandard } = {}
             ranked.set(pull.id, {
                 rank: 'top',
                 pity: pull.pity,
-                outcome: pull.outcome,
-                kind: kindOf(pull.outcome, rule),
+                kind: kindOf(pull.outcome, banner),
                 rateUp: rule?.rateUp ?? null,
+                winChance: pull.winChance,
+                featuredPity: pull.featuredPity,
             });
         }
 
@@ -107,26 +131,39 @@ export function analyzePulls(adapter, records, { periods = [], isStandard } = {}
         banners.push({
             id: banner.id,
             label: banner.label,
+            group: banner.group ?? null,
+            main: Boolean(banner.main),
+            coinFlips: banner.coinFlips !== false,
             oneTime: Boolean(banner.oneTime),
-            characters: Boolean(banner.characters),
+            limited: Boolean(banner.limited),
+            ticket: banner.ticket ?? adapter.currency?.ticket ?? null,
+            ...copiesOf(adapter, banner, banner.group === 'character'),
+            mixed:
+                banner.group === 'both'
+                    ? { character: copiesOf(adapter, banner, true), weapon: copiesOf(adapter, banner, false) }
+                    : null,
             rule,
             total: stats.total,
             current: top?.current ?? 0,
+            featuredCurrent: top?.featuredCurrent ?? null,
+            radiance: top?.radiance ?? null,
+            multiOnly: Boolean(banner.multiOnly),
             guaranteed: top?.guaranteed ?? false,
-            top: { ...summary(top), won: top?.won ?? 0, lost: top?.lost ?? 0 },
-            mid: summary(mid),
         });
     }
 
     const pulls = [];
+    const zone = timezone ?? DEFAULT_TIMEZONE;
     let period = 0;
 
     for (const record of records) {
         const banner = bannerByPool.get(poolOf(record));
 
-        if (!banner) continue;
+        if (!banner || !countsAsPull(adapter, record)) continue;
 
-        while (period + 1 < periods.length && periods[period + 1].start <= dateOf(record.time)) period++;
+        const at = unixFromTime(record.time, zone);
+
+        while (period + 1 < periods.length && startOf(periods[period + 1], zone) <= at) period++;
 
         const info = ranked.get(record.id);
 
@@ -140,44 +177,90 @@ export function analyzePulls(adapter, records, { periods = [], isStandard } = {}
             period,
             rank: info?.rank ?? null,
             pity: info?.pity ?? null,
-            outcome: info?.outcome ?? null,
             kind: info?.kind ?? null,
             rateUp: info?.rateUp ?? null,
+            winChance: info?.winChance ?? null,
+            featuredPity: info?.featuredPity ?? null,
         });
     }
 
     return { pulls, banners };
 }
 
-export function periodSeries(pulls, periods, from = 0) {
-    const series = periods.slice(from).map((period, offset) => ({
-        index: from + offset,
-        label: period.label,
-        count: 0,
-        tops: [],
-    }));
+const entryPeriods = (adapter, entry, game) =>
+    buildPeriods(patchStarts(adapter, game), entry?.list ?? [], { timezone: entry?.timezone });
+
+export const analyzeEntry = (adapter, entry, periods) =>
+    analyzePulls(adapter, entry?.list ?? [], {
+        periods: periods.list,
+        isStandard: standardMatcher(adapter.standardPool, entry?.timezone),
+        timezone: entry?.timezone,
+    });
+
+const analyzed = new WeakMap();
+
+export function analyzeFor(adapter, entry, game) {
+    const cached = entry && analyzed.get(entry);
+
+    if (cached?.adapter === adapter && cached.game === game) return cached.result;
+
+    const periods = entryPeriods(adapter, entry, game);
+    const result = { periods, analysis: analyzeEntry(adapter, entry, periods) };
+
+    if (entry) analyzed.set(entry, { adapter, game, result });
+
+    return result;
+}
+
+export const countPulls = (adapter, records = []) => records.filter((record) => countsAsPull(adapter, record)).length;
+
+const dayBefore = (date) => new Date(utcDay(date) - DAY).toISOString().slice(0, 10);
+
+export function periodSeries(pulls, { kind, list }, from = 0) {
+    const dated = kind === 'patch';
+    const series = list.slice(from).map((period, offset) => {
+        const next = list[from + offset + 1]?.start;
+
+        return {
+            index: from + offset,
+            label: period.label,
+            start: dated ? period.start : null,
+            end: dated && next ? dayBefore(next) : null,
+            count: 0,
+        };
+    });
 
     for (const pull of pulls) {
         const entry = series[pull.period - from];
 
-        if (!entry) continue;
-
-        entry.count++;
-
-        if (pull.rank === 'top') entry.tops.push(pull);
+        if (entry) entry.count++;
     }
 
     return series;
 }
 
-const winChance = (rateUp) => Number(rateUp?.split(':')[0]) / 100 || 0.5;
-
 const coinSwing = (pull, rule) => {
     if (!rule.rateUp) return 0;
-    if (pull.kind === 'won') return 1 - winChance(rule.rateUp);
-    if (pull.kind === 'lost') return -winChance(rule.rateUp);
+
+    const chance = pull.winChance ?? featuredChance(rule);
+
+    if (pull.kind === 'won') return 1 - chance;
+    if (pull.kind === 'lost') return -chance;
 
     return 0;
+};
+
+export const coinWeight = (pull, rule, average) => lossCost(rule, pull.featuredPity) ?? average;
+
+export const pullLuck = (pull, rule, average) =>
+    average - pull.pity + coinWeight(pull, rule, average) * coinSwing(pull, rule);
+
+export const coinVariance = (pull, rule) => {
+    if (!rule.rateUp || !isFlip(pull)) return 0;
+
+    const chance = pull.winChance ?? featuredChance(rule);
+
+    return chance * (1 - chance);
 };
 
 export function luckSeries(tops, rules) {
@@ -191,42 +274,81 @@ export function luckSeries(tops, rules) {
         if (!rule?.hard) continue;
         if (!expected.has(pull.bannerId)) expected.set(pull.bannerId, expectedPity(rule));
 
-        const average = expected.get(pull.bannerId);
-
-        value += average - pull.pity + average * coinSwing(pull, rule);
+        value += pullLuck(pull, rule, expected.get(pull.bannerId));
         points.push({ pull, value });
     }
 
     return points;
 }
 
+export function pullSummary(pulls) {
+    const tops = topsOf(pulls);
+
+    return { pulls: pulls.length, tops: tops.length, avgPity: averagePity(tops), winRate: coinRecord(tops).rate };
+}
+
 export function coinRecord(tops) {
     const coins = tops.filter((pull) => (pull.rateUp ?? '50:50') === '50:50');
-    const flips = coins
-        .filter((pull) => pull.kind === 'won' || pull.kind === 'lost')
-        .map((pull) => pull.kind === 'won');
+    const flips = coins.filter(isFlip).map((pull) => pull.kind === 'won');
     const won = flips.filter(Boolean).length;
 
     return {
         flips,
         won,
         lost: flips.length - won,
-        guaranteed: coins.filter((pull) => pull.kind === 'guaranteed').length,
         rate: flips.length ? won / flips.length : null,
     };
 }
 
-export function longestStreak(flips, value) {
-    let best = 0;
-    let run = 0;
+export function mergeLosses(tops) {
+    const pending = new Map();
+    const items = [];
 
-    for (const flip of flips) {
-        run = flip === value ? run + 1 : 0;
-        best = Math.max(best, run);
+    tops.forEach((pull, order) => {
+        const losses = pending.get(pull.bannerId) ?? [];
+
+        if (pull.kind === 'lost') {
+            pending.set(pull.bannerId, [...losses, { pull, order }]);
+            return;
+        }
+
+        const merged = pull.kind === 'won' || pull.kind === 'guaranteed' ? losses : [];
+
+        if (merged.length) pending.delete(pull.bannerId);
+
+        items.push({
+            pull,
+            losses: merged.map((loss) => loss.pull),
+            pity: merged.reduce((sum, loss) => sum + loss.pull.pity, pull.pity),
+            order,
+        });
+    });
+
+    for (const losses of pending.values()) {
+        for (const { pull, order } of losses) items.push({ pull, losses: [], pity: pull.pity, order });
+    }
+
+    return items.sort((a, b) => a.order - b.order);
+}
+
+export function longestRun(items, matches) {
+    let best = [];
+    let run = [];
+
+    for (const item of items) {
+        if (!matches(item)) {
+            run = [];
+            continue;
+        }
+
+        run.push(item);
+        if (run.length > best.length) best = [...run];
     }
 
     return best;
 }
+
+export const longestStreak = (flips, value) => longestRun(flips, (flip) => flip === value).length;
 
 export function mostPulled(pulls, rank = 'mid', limit = 6) {
     const counts = new Map();
@@ -241,13 +363,43 @@ export function mostPulled(pulls, rank = 'mid', limit = 6) {
         .slice(0, limit);
 }
 
+export function cosmeticCollection(adapter, pulls, namePool = pulls) {
+    if (!adapter?.cosmeticOf) return [];
+
+    const names = new Map(
+        namePool.filter((pull) => isCharacterType(adapter, pull.itemType)).map((pull) => [pull.itemId, pull.name]),
+    );
+    const owners = new Map();
+
+    for (const pull of pulls) {
+        const cosmetic = adapter.cosmeticOf(pull);
+
+        if (!cosmetic) continue;
+
+        const slots = owners.get(cosmetic.owner) ?? new Map();
+        const slot = slots.get(cosmetic.slot) ?? { names: [], count: 0 };
+
+        slot.count++;
+        if (!slot.names.includes(pull.name)) slot.names.push(pull.name);
+        slots.set(cosmetic.slot, slot);
+        owners.delete(cosmetic.owner);
+        owners.set(cosmetic.owner, slots);
+    }
+
+    return [...owners].reverse().map(([owner, slots]) => ({
+        id: owner,
+        name: names.get(owner) ?? `#${owner}`,
+        slots: adapter.cosmeticSlots.map((slot) => ({ ...slot, ...(slots.get(slot.id) ?? { names: [], count: 0 }) })),
+    }));
+}
+
 export function pityTrail(pulls) {
     let counter = 0;
 
     const points = pulls.map((pull) => {
         counter++;
 
-        const point = { pity: counter, top: pull.rank === 'top' ? pull : null };
+        const point = { pity: counter, top: isTop(pull) ? pull : null };
 
         if (point.top) counter = 0;
 
@@ -255,6 +407,62 @@ export function pityTrail(pulls) {
     });
 
     return { points, current: counter };
+}
+
+const HISTOGRAM_BUCKETS = 18;
+const HISTOGRAM_TAIL_ODDS = 0.15;
+
+function evenRanges(from, to, size) {
+    const ranges = [];
+
+    for (let start = from; start <= to; start += size) ranges.push([start, Math.min(to, start + size - 1)]);
+
+    return ranges;
+}
+
+function splitRanges(from, to, count) {
+    const length = to - from + 1;
+
+    return Array.from({ length: count }, (_, i) => [
+        from + Math.round((i * length) / count),
+        from + Math.round(((i + 1) * length) / count) - 1,
+    ]);
+}
+
+function histogramRanges(rule, size) {
+    if (!rule.soft || rule.soft > rule.hard) return evenRanges(1, rule.hard, size);
+
+    const before = evenRanges(1, rule.soft - 1, size);
+
+    if (rule.plateau) return [...before, ...evenRanges(rule.soft, rule.hard, size)];
+
+    const tail = Math.max(rule.soft + 1, pityAtOdds(rule, HISTOGRAM_TAIL_ODDS));
+    const ramp = splitRanges(rule.soft, tail - 1, Math.max(1, Math.round((tail - rule.soft) / size)));
+
+    return [...before, ...ramp, [tail, rule.hard]];
+}
+
+export function pityHistogram(tops, rule) {
+    const size = Math.ceil(rule.hard / HISTOGRAM_BUCKETS);
+    const pulls = tops.filter((pull) => pull.pity);
+    const buckets = histogramRanges(rule, size).map(([from, to]) => ({ from, to, pulls: [] }));
+
+    for (const pull of pulls) {
+        (buckets.find((bucket) => pull.pity <= bucket.to) ?? buckets.at(-1)).pulls.push(pull);
+    }
+
+    const soft =
+        rule.soft && pulls.length
+            ? {
+                  pity: rule.soft,
+                  share: pulls.filter((pull) => pull.pity >= rule.soft).length / pulls.length,
+                  expected: pityOdds(rule)
+                      .slice(rule.soft - 1)
+                      .reduce((sum, chance) => sum + chance, 0),
+              }
+            : null;
+
+    return { total: pulls.length, buckets, soft };
 }
 
 export function multiPulls(pulls) {

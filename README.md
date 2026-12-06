@@ -1,7 +1,7 @@
 # GachaManager
 ![Latest release](https://img.shields.io/github/v/release/rsparkle/gacha-manager)
 
-A task manager built for gacha players. Tracks dailies, resets and deadlines across games and accounts so you never miss out on any limited rewards, with a calendar of upcoming new characters, patches and livestreams.
+An all-in-one app for your gacha routine. Track dailies and resets across games and accounts, follow upcoming characters, patches and livestreams, and keep track of your pull history.
 
 **[Try it in your browser →](https://rsparkle.github.io/gacha-manager/)**
 
@@ -16,8 +16,6 @@ Grab the latest installer from [Releases](https://github.com/rsparkle/gacha-mana
 Windows SmartScreen may warn about an unrecognized app since the installer isn't code-signed. Click **More info → Run anyway**.
 
 ## Web Version
-**[Try it in your browser →](https://rsparkle.github.io/gacha-manager/)**
-
 The web version has every feature except Game Detection, which is desktop-only. Use **Settings → Accounts backup** to move account data between browsers or devices, or to and from the desktop app.
 
 ## Currently Supported Games
@@ -48,10 +46,17 @@ The web version has every feature except Game Detection, which is desktop-only. 
 
 - **Patch Calendar:** Releases, drip marketing, character trailers and livestreams with countdowns. A server-selection is included for non-global events, like some 2nd phase events.
 
+### Pulls
+- **Pull History:** Track your wish/warp/signal history for Genshin Impact, Honkai: Star Rail, Zenless Zone Zero and Neverness To Everness, per account.
+- **Easy Import:** Import straight from the game *(desktop only, certain games)*, or from a file exported by major pull websites.
+- **Stats and Charts:** Pity per banner, pulls per patch, pity trail, pity histogram and a luck line.
+- **Pull Planner:** Enter your currency and tickets to see your odds, starting from your current pity.
+- **Compare and Share:** Compare two accounts side by side, earn badges and export a share card.
+
 ### Character Themes
 <img width="900" alt="Theme picker with character themes from each game" src="https://github.com/user-attachments/assets/b6258195-689b-44a0-b81e-24c93fb25d1d" />
 
-- Every game comes with at least one character theme, with more on the way.
+- Character themes from across the supported games, with more on the way.
 
 ## Building from source
 ```bash
@@ -86,6 +91,9 @@ npm run web:build
 Once a day, the desktop app and the web version send an anonymous count with only the app version and the platform (desktop, web or mobile). There's no ID, account data or anything else that could identify you. It's just how I know if people are using it.
 
 Everything else stays on your device. Reports are only sent when you submit one.
+
+## Credits
+Big thanks to [Enka.Network](https://github.com/EnkaNetwork/API-docs), [StarRailRes](https://github.com/Mar-7th/StarRailRes), [nanoka](https://nanoka.cc) and [NTE_Assets](https://github.com/Waifus-Grace/NTE_Assets) for the item data and icons.
 
 ## Disclaimer
 GachaManager is an unofficial fan project and is not affiliated with or endorsed by any of the developers or publishers of the games it supports.

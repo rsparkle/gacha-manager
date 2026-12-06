@@ -1,20 +1,35 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ accounts: new Map(), requests: [], requestTimes: [] }));
+const state = vi.hoisted(() => ({
+    accounts: new Map(),
+    requests: [],
+    requestTimes: [],
+    requestOptions: [],
+    rateLimited: 0,
+}));
 
 vi.mock('electron', () => ({
     net: {
-        fetch: vi.fn(async (url) => {
+        fetch: vi.fn(async (url, options) => {
             const params = new URL(url).searchParams;
             const account = state.accounts.get(params.get('authkey'));
             const key = `${params.get('gacha_type')}:${params.get('end_id')}`;
 
             state.requests.push(`${params.get('authkey')}|${key}|${params.get('size')}`);
             state.requestTimes.push(Date.now());
+            state.requestOptions.push(options);
+
+            if (state.rateLimited > 0) {
+                state.rateLimited--;
+
+                return { ok: true, json: async () => ({ retcode: -110 }) };
+            }
 
             if (!account) return { ok: true, json: async () => ({ retcode: -101 }) };
 
-            const list = (account.pages.get(key) ?? []).slice(0, Number(params.get('size')));
+            const list = params.has('begin_id')
+                ? []
+                : (account.pages.get(key) ?? []).slice(0, Number(params.get('size')));
 
             return { ok: true, json: async () => ({ retcode: 0, data: { list } }) };
         }),
@@ -25,7 +40,7 @@ const { fetchGachaLog, pickGachaLogUrl, toUigfEntry, uniqueGachaLogUrls } =
     await import('../../src/main/pullSources/hoyo.js');
 
 const urlFor = (authkey, extra = '') =>
-    `https://example.com/gacha_info/api/getGachaLog?authkey=${authkey}&lang=en${extra}`;
+    `https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog?authkey=${authkey}&lang=en${extra}`;
 
 const adapter = {
     uigfKey: 'hkrpg',
@@ -70,6 +85,8 @@ beforeEach(() => {
     ]);
     state.requests = [];
     state.requestTimes = [];
+    state.requestOptions = [];
+    state.rateLimited = 0;
 });
 
 afterEach(() => {
@@ -94,6 +111,12 @@ describe('fetchGachaLog', () => {
         expect(pageRequests()).toEqual(['11:0', '11:81', '12:0']);
     });
 
+    it('drops a begin_id left in the cached url', async () => {
+        const { pulls } = await settle(fetchGachaLog(urlFor('main', '&begin_id=90'), adapter, () => {}, new Set()));
+
+        expect(pulls).toHaveLength(45);
+    });
+
     it('stops after one request per banner when the newest pull is stored', async () => {
         const { pulls } = await run(new Set(['100']));
 
@@ -108,6 +131,39 @@ describe('fetchGachaLog', () => {
 
         expect(gaps.every((gap) => gap >= 500)).toBe(true);
     });
+
+    it('waits longer after each rate limit, then finishes the import', async () => {
+        state.rateLimited = 4;
+
+        const { pulls } = await run(new Set());
+        const gaps = state.requestTimes.slice(1, 5).map((time, index) => time - state.requestTimes[index]);
+
+        expect(gaps).toEqual([2000, 4000, 8000, 16000]);
+        expect(pulls).toHaveLength(45);
+    });
+
+    it('gives up after four retries', async () => {
+        state.rateLimited = Infinity;
+
+        const result = expect(fetchGachaLog(urlFor('main'), adapter, () => {}, new Set())).rejects.toThrow(
+            'retcode_-110',
+        );
+
+        await vi.runAllTimersAsync();
+        await result;
+
+        expect(state.requestTimes).toHaveLength(5);
+    });
+
+    it('never caches requests, sends cookies or follows redirects', async () => {
+        await run(new Set());
+
+        expect(state.requestOptions).not.toHaveLength(0);
+
+        for (const options of state.requestOptions) {
+            expect(options).toMatchObject({ cache: 'no-store', credentials: 'omit', redirect: 'error' });
+        }
+    });
 });
 
 describe('uniqueGachaLogUrls', () => {
@@ -115,6 +171,28 @@ describe('uniqueGachaLogUrls', () => {
         const text = [urlFor('old'), urlFor('main'), urlFor('old', '&page=2'), 'junk'].join('\0');
 
         expect(uniqueGachaLogUrls(text)).toEqual([urlFor('old', '&page=2'), urlFor('main')]);
+    });
+
+    it.each(['public-operation-hk4e-sg.hoyoverse.com', 'public-operation-hkrpg.mihoyo.com'])('accepts %s', (host) => {
+        const url = `https://${host}/gacha_info/api/getGachaLog?authkey=key`;
+
+        expect(uniqueGachaLogUrls(url)).toEqual([url]);
+    });
+
+    it('accepts versioned endpoints', () => {
+        const url = 'https://public-operation-common-sg.hoyoverse.com/common/gacha_record/api/getGachaLogV3?authkey=key';
+
+        expect(uniqueGachaLogUrls(url)).toEqual([url]);
+    });
+
+    it.each([
+        'example.com',
+        'evilhoyoverse.com',
+        'hoyoverse.com.example.com',
+        'api.hoyoverse.com@example.com',
+        'example.com/?url=https://api.hoyoverse.com',
+    ])('rejects %s', (host) => {
+        expect(uniqueGachaLogUrls(`https://${host}/gacha_info/api/getGachaLog?a=1&authkey=key`)).toEqual([]);
     });
 
     it('returns nothing without history urls', () => {
@@ -130,26 +208,39 @@ describe('pickGachaLogUrl', () => {
 
     const pick = (urls, uid) => settle(pickGachaLogUrl(urls, adapter, uid));
 
-    it('uses the only url without checking it', async () => {
-        expect(await pick([urlFor('alt')], '800000001')).toBe(urlFor('alt'));
-        expect(state.requests).toEqual([]);
+    it('reports the owner of the only url', async () => {
+        expect(await pick([urlFor('alt')], '800000001')).toEqual({ url: urlFor('alt'), owner: '800000002' });
+        expect(state.requests).toHaveLength(1);
     });
 
     it('picks the url that belongs to the account', async () => {
-        expect(await pick([urlFor('alt'), urlFor('main')], '800000001')).toBe(urlFor('main'));
+        expect(await pick([urlFor('alt'), urlFor('main')], '800000001')).toEqual({
+            url: urlFor('main'),
+            owner: '800000001',
+        });
         expect(state.requests.every((r) => r.endsWith('|1'))).toBe(true);
     });
 
     it('skips expired urls', async () => {
-        expect(await pick([urlFor('expired'), urlFor('main')], '800000001')).toBe(urlFor('main'));
+        expect((await pick([urlFor('expired'), urlFor('main')], '800000001')).url).toBe(urlFor('main'));
     });
 
     it('checks other banners when the first one is empty', async () => {
-        expect(await pick([urlFor('main'), urlFor('noCharacterPulls')], '800000003')).toBe(urlFor('noCharacterPulls'));
+        expect(await pick([urlFor('main'), urlFor('noCharacterPulls')], '800000003')).toEqual({
+            url: urlFor('noCharacterPulls'),
+            owner: '800000003',
+        });
     });
 
     it('falls back to the first working url when none match', async () => {
-        expect(await pick([urlFor('expired'), urlFor('alt'), urlFor('main')], '')).toBe(urlFor('alt'));
+        expect(await pick([urlFor('expired'), urlFor('alt'), urlFor('main')], '800000009')).toEqual({
+            url: urlFor('alt'),
+            owner: '800000002',
+        });
+    });
+
+    it('takes the first working url without a uid', async () => {
+        expect((await pick([urlFor('expired'), urlFor('alt'), urlFor('main')], '')).url).toBe(urlFor('alt'));
     });
 
     it('reports an expired link when every url is expired', async () => {

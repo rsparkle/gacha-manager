@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createItemsLoader, iconFile, resolveItems } from '../../../src/shared/pulls/items.js';
+import { createItemsLoader, iconFile, itemInitials, resolveItems } from '../../../src/shared/pulls/items.js';
 import { PULL_ADAPTERS } from '../../../src/shared/pulls/index.js';
 import paimonMoe from '../../../src/shared/pulls/importers/paimonMoe.js';
 
@@ -157,14 +157,37 @@ describe('resolveItems', () => {
         });
     });
 
-    it('keeps the type and rank the record already has', () => {
-        const record = { id: '1', item_id: '', name: 'Diluc', item_type: 'Avatar', rank_type: '9' };
+    it('takes the type from the dictionary and keeps the rank the record already has', () => {
+        const record = { id: '1', item_id: '10000016', name: '迪卢克', item_type: '角色', rank_type: '9' };
 
         expect(resolveItems([record], ITEMS)[0]).toMatchObject({
-            item_id: '10000016',
-            item_type: 'Avatar',
+            name: 'Diluc',
+            item_type: 'Character',
             rank_type: '9',
         });
+    });
+
+    it('matches a shared name to the lowest id', () => {
+        const items = {
+            1001: { name: 'March 7th', rank_type: '4', item_type: 'Character' },
+            1224: { name: 'March 7th', rank_type: '4', item_type: 'Character' },
+        };
+        const record = { id: '1', item_id: '', name: 'March 7th', item_type: 'Character', rank_type: '4' };
+
+        expect(resolveItems([record], items)[0].item_id).toBe('1001');
+    });
+
+    it('labels nameless items the dictionary does not know by their id', () => {
+        const blank = { id: '1', item_id: '54099', name: '', item_type: '', rank_type: '4' };
+        const unknown = { ...blank, name: 'UNKNOWN' };
+
+        expect(resolveItems([blank, unknown], ITEMS).map((r) => r.name)).toEqual([
+            'Unknown item #54099',
+            'Unknown item #54099',
+        ]);
+        expect(resolveItems([blank], null)[0].name).toBe('Unknown item #54099');
+        expect(itemInitials('Unknown item #54099')).toBe('?');
+        expect(itemInitials('Diluc')).toBe('Di');
     });
 
     it('leaves unknown items and missing dictionaries alone', () => {
@@ -177,9 +200,9 @@ describe('resolveItems', () => {
 
 describe('iconFile', () => {
     it('builds the path from the adapter folders and the item id', () => {
-        expect(iconFile(genshin, 'GI', { itemId: '11502', itemType: 'Weapon' })).toBe('icons/gi/weapons/11502.png');
+        expect(iconFile(genshin, 'GI', { itemId: '11502', itemType: 'Weapon' })).toBe('icons/gi/weapons/11502.webp');
         expect(iconFile(genshin, 'GI', { itemId: '10000016', itemType: 'Character' })).toBe(
-            'icons/gi/characters/10000016.png',
+            'icons/gi/characters/10000016.webp',
         );
     });
 
@@ -187,6 +210,23 @@ describe('iconFile', () => {
         expect(iconFile(genshin, 'GI', { itemId: '', itemType: 'Weapon' })).toBeNull();
         expect(iconFile(genshin, 'GI', { itemId: '1', itemType: 'Bangboo' })).toBeNull();
         expect(iconFile(genshin, undefined, { itemId: '1', itemType: 'Weapon' })).toBeNull();
-        expect(iconFile(PULL_ADAPTERS['Neverness To Everness'], 'NTE', { itemId: '1', itemType: 'arc' })).toBeNull();
+        expect(iconFile(PULL_ADAPTERS['Neverness To Everness'], 'NTE', { itemId: '1', itemType: 'item' })).toBeNull();
+    });
+
+    it('maps ZZZ Bangboo to their own folder', () => {
+        expect(iconFile(PULL_ADAPTERS['Zenless Zone Zero'], 'ZZZ', { itemId: '54001', itemType: 'Bangboo' })).toBe(
+            'icons/zzz/bangboos/54001.webp',
+        );
+    });
+
+    it('maps NTE characters and arcs to the shared icon folders', () => {
+        const neverness = PULL_ADAPTERS['Neverness To Everness'];
+
+        expect(iconFile(neverness, 'NTE', { itemId: '1042', itemType: 'character' })).toBe(
+            'icons/nte/characters/1042.webp',
+        );
+        expect(iconFile(neverness, 'NTE', { itemId: 'fork_twinbirds', itemType: 'arc' })).toBe(
+            'icons/nte/weapons/fork_twinbirds.webp',
+        );
     });
 });

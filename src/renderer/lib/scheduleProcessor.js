@@ -1,4 +1,14 @@
-import { DAY, compileGameClock, parseClock, shiftDate, weekdayOf, zonedInstant } from '../../shared/serverTime.js';
+import {
+    DAY,
+    compileGameClock,
+    isDateOnly,
+    localDate,
+    parseClock,
+    shiftDate,
+    toDateKey,
+    weekdayOf,
+    zonedInstant,
+} from '../../shared/serverTime.js';
 import {
     currentPatchIndex,
     isDated,
@@ -137,8 +147,12 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         if (!gameData.livestream.is_predictable && !override) return null;
 
         const anchor = gameData.livestream.schedule === 'hoyo' ? entry.second : entry.start;
+        const overrideKey =
+            override && !isDateOnly(override)
+                ? toDateKey(localDate(new Date(override), gameData.global_utc_offset))
+                : override;
 
-        return getLivestreamDateKey(gameData, anchor, override);
+        return getLivestreamDateKey(gameData, anchor, overrideKey);
     }
 
     function buildCharacterTrailers(game, gameData, clock, timeline) {
@@ -397,7 +411,10 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
 
             if (relation > 0 && !hasDate && !(startConfirmed && patch.is_version_duration_confirmed)) continue;
 
-            const date = zonedInstant(dateKey, clock.livestreamMinutes, clock.globalOffset);
+            const date =
+                hasDate && !isDateOnly(patch.livestream_date)
+                    ? new Date(patch.livestream_date)
+                    : zonedInstant(dateKey, clock.livestreamMinutes, clock.globalOffset);
             const label = `${gameData.abbr} ${successor.version} Livestream`;
 
             livestreamEvents[`v${successor.version}_livestream`] = {
@@ -414,7 +431,15 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         return livestreamEvents;
     }
 
-    function buildGameSchedule(game, gameData, server, now) {
+    function currentOnward(events, timeline) {
+        const cutoff = timeline.entries.find((entry) => entry.relation === 0)?.open;
+
+        if (!cutoff) return events;
+
+        return Object.fromEntries(Object.entries(events).filter(([, event]) => event.date >= cutoff));
+    }
+
+    function buildGameSchedule(game, gameData, server, now, previousLivestreams) {
         const clock = CLOCKS[game];
 
         if (clock.secondPhase.scope === 'server' && !clock.servers[server]) {
@@ -422,15 +447,16 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         }
 
         const timeline = buildTimeline(game, gameData, clock, server, now);
+        const livestreams = buildLivestreamEvents(game, gameData, clock, timeline);
 
         return {
-            ...buildCharacterTrailers(game, gameData, clock, timeline),
-            ...buildPatchTrailers(game, gameData, clock, timeline),
+            ...currentOnward(buildCharacterTrailers(game, gameData, clock, timeline), timeline),
+            ...currentOnward(buildPatchTrailers(game, gameData, clock, timeline), timeline),
             ...buildPhaseReleaseEvents(game, gameData, timeline),
             ...buildUpcomingRelease(game, gameData, timeline),
             ...buildSpecialPhaseEvents(game, gameData, timeline),
-            ...buildDripMarketing(game, gameData, clock, timeline),
-            ...buildLivestreamEvents(game, gameData, clock, timeline),
+            ...currentOnward(buildDripMarketing(game, gameData, clock, timeline), timeline),
+            ...(previousLivestreams ? livestreams : currentOnward(livestreams, timeline)),
         };
     }
 
@@ -476,10 +502,10 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         return events;
     }
 
-    function computeScheduleData(server, now = new Date()) {
+    function computeScheduleData(server, { now = new Date(), previousLivestreams = true } = {}) {
         const entries = Object.entries(GAME_CONFIG).map(([game, gameData]) => {
             try {
-                return [game, buildGameSchedule(game, gameData, server, now)];
+                return [game, buildGameSchedule(game, gameData, server, now, previousLivestreams)];
             } catch (err) {
                 console.error(`Failed to build ${game} schedule:`, err);
                 return [game, {}];

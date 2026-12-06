@@ -8,97 +8,130 @@
                 </div>
 
                 <nav class="codes-tabs">
-                    <button
-                        v-for="tab in games"
-                        :key="tab.name"
-                        class="codes-tab"
-                        :class="{ active: selectedGame === tab.name, empty: tab.codes.length === 0 }"
-                        :style="{ '--game-color': tab.color }"
-                        :title="tab.name"
-                        @click="selectedGame = tab.name"
-                    >
-                        <img v-if="icons[tab.name]" class="codes-tab-icon" :src="icons[tab.name]" :alt="tab.abbr" />
-                        <span v-else class="codes-tab-fallback">{{ tab.abbr }}</span>
-                    </button>
+                    <template v-for="(tab, index) in games" :key="tab.name">
+                        <span
+                            v-if="index > 0 && games[index - 1].tracked && !tab.tracked"
+                            class="codes-tabs-divider"
+                            aria-hidden="true"
+                        />
+                        <button
+                            class="codes-tab"
+                            :class="{ active: selectedGame === tab.name, empty: tab.codes.length === 0 }"
+                            :style="{ '--game-color': tab.color }"
+                            :title="tab.name"
+                            @click="selectedGame = tab.name"
+                        >
+                            <img v-if="icons[tab.name]" class="codes-tab-icon" :src="icons[tab.name]" :alt="tab.abbr" />
+                            <span v-else class="codes-tab-fallback">{{ tab.abbr }}</span>
+                        </button>
+                    </template>
                 </nav>
 
-                <ul v-if="codes.length > 0" class="codes-list">
-                    <li v-for="entry in codes" :key="entry.code" class="code-row">
-                        <span class="code-value">{{ entry.code }}</span>
-                        <span v-if="entry.deadline" class="code-deadline" :class="{ soon: isSoon(entry.deadline) }">
-                            {{ timeLeft(entry.deadline) }}
-                        </span>
-                        <div class="code-actions">
-                            <ReportFlag
-                                :context="{
-                                    game: selectedGame,
-                                    topic: 'codes',
-                                    targetId: entry.code,
-                                    targetLabel: entry.code,
-                                }"
-                            />
-                            <button
-                                class="code-icon"
-                                :class="{ done: copiedCode === entry.code }"
-                                :title="copiedCode === entry.code ? 'Copied' : 'Copy code'"
-                                @click="copyCode(entry.code)"
+                <div ref="body" class="codes-body">
+                    <template v-for="tab in games" :key="tab.name">
+                        <ul
+                            v-if="tab.codes.length > 0"
+                            class="codes-list"
+                            :class="{ inactive: tab.name !== selectedGame }"
+                        >
+                            <li
+                                v-for="entry in tab.codes"
+                                :key="entry.code"
+                                class="code-row"
+                                :class="{ mismatch: isMismatch(tab, entry) }"
                             >
-                                <svg
-                                    v-if="copiedCode === entry.code"
-                                    width="14"
-                                    height="14"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2.4"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
+                                <span class="code-main">
+                                    <span class="code-value">{{ entry.code }}</span>
+                                    <span
+                                        v-if="entry.servers?.length"
+                                        class="code-servers"
+                                        :title="`Only works on ${entry.servers.join(', ')}`"
+                                    >
+                                        {{ entry.servers.join(', ') }}
+                                    </span>
+                                </span>
+                                <span
+                                    v-if="entry.deadline"
+                                    class="code-deadline"
+                                    :class="{ soon: isSoon(entry.deadline) }"
                                 >
-                                    <polyline points="20 6 9 17 4 12" />
-                                </svg>
-                                <svg
-                                    v-else
-                                    width="14"
-                                    height="14"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2.2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                >
-                                    <rect x="9" y="9" width="13" height="13" rx="2" />
-                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                                </svg>
-                            </button>
-                            <a
-                                v-if="redeemUrl(entry.code)"
-                                class="code-icon"
-                                :href="redeemUrl(entry.code)"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title="Redeem on the website"
-                            >
-                                <svg
-                                    width="14"
-                                    height="14"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2.2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                >
-                                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                                    <polyline points="15 3 21 3 21 9" />
-                                    <line x1="10" y1="14" x2="21" y2="3" />
-                                </svg>
-                            </a>
-                        </div>
-                    </li>
-                </ul>
+                                    {{ timeLeft(entry.deadline) }}
+                                </span>
+                                <div class="code-actions">
+                                    <ReportFlag
+                                        :context="{
+                                            game: tab.name,
+                                            topic: 'codes',
+                                            targetId: entry.code,
+                                            targetLabel: entry.code,
+                                        }"
+                                    />
+                                    <button
+                                        class="code-icon"
+                                        :class="{ done: copiedCode === entry.code }"
+                                        :title="copiedCode === entry.code ? 'Copied' : 'Copy code'"
+                                        @click="copyCode(entry.code)"
+                                    >
+                                        <svg
+                                            v-if="copiedCode === entry.code"
+                                            width="14"
+                                            height="14"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="2.4"
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                        >
+                                            <polyline points="20 6 9 17 4 12" />
+                                        </svg>
+                                        <svg
+                                            v-else
+                                            width="14"
+                                            height="14"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="2.2"
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                        >
+                                            <rect x="9" y="9" width="13" height="13" rx="2" />
+                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                                        </svg>
+                                    </button>
+                                    <a
+                                        v-if="redeemUrl(tab.name, entry.code)"
+                                        class="code-icon"
+                                        :href="redeemUrl(tab.name, entry.code)"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title="Redeem on the website"
+                                    >
+                                        <svg
+                                            width="14"
+                                            height="14"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="2.2"
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                        >
+                                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                                            <polyline points="15 3 21 3 21 9" />
+                                            <line x1="10" y1="14" x2="21" y2="3" />
+                                        </svg>
+                                    </a>
+                                </div>
+                            </li>
+                        </ul>
 
-                <p v-else class="codes-empty">Nothing to redeem right now</p>
+                        <p v-else class="codes-empty" :class="{ inactive: tab.name !== selectedGame }">
+                            Nothing to redeem right now
+                        </p>
+                    </template>
+                </div>
             </div>
         </div>
     </Transition>
@@ -110,6 +143,8 @@ import platform from '#platform';
 import ReportFlag from './ReportFlag.vue';
 import { useAccounts } from '../composables/useAccounts.js';
 import { useNotification } from '../composables/useNotification.js';
+import { useSettings } from '../composables/useSettings.js';
+import { accountServers, activeCodes as activeCodesAt, currentCodes, isServerMismatch } from '../lib/codes.js';
 import { formatCountdown, slugify } from '../../shared/format.js';
 
 const SOON_MS = 86_400_000;
@@ -121,30 +156,48 @@ const props = defineProps({
 
 const emit = defineEmits(['close']);
 
-const { gameConfig } = useAccounts();
+const { gameConfig, gamesWithAccounts, accountsPerGame } = useAccounts();
 const { createNotification } = useNotification();
+const { settings, saveSettings } = useSettings();
 
 const selectedGame = ref(null);
+const body = ref(null);
 const now = ref(Date.now());
 const copiedCode = ref(null);
 const icons = ref({});
 let copiedTimeout;
 
-const activeCodes = (config) =>
-    (config?.active_codes ?? []).filter((entry) => !entry.deadline || Date.parse(entry.deadline) > now.value);
+const activeCodes = (config) => activeCodesAt(config, now.value);
 
-const games = computed(() =>
-    Object.entries(gameConfig.value ?? {}).map(([name, config]) => ({
-        name,
-        abbr: config.abbr ?? name,
-        color: config.color ?? 'var(--accent)',
-        codes: activeCodes(config),
-    })),
+const markCodesSeen = () => {
+    if (!gameConfig.value) return;
+
+    const seenCodes = currentCodes(gameConfig.value, now.value);
+
+    if (JSON.stringify(seenCodes) === JSON.stringify(settings.value.seenCodes ?? {})) return;
+
+    settings.value.seenCodes = seenCodes;
+    saveSettings(true);
+};
+
+const serversByGame = computed(() =>
+    Object.fromEntries(accountsPerGame.value.map((game) => [game.name, accountServers(game.accounts)])),
 );
 
-const selected = computed(() => games.value.find((game) => game.name === selectedGame.value));
+const isMismatch = (tab, entry) => isServerMismatch(entry, tab.servers);
 
-const codes = computed(() => selected.value?.codes ?? []);
+const games = computed(() =>
+    Object.entries(gameConfig.value ?? {})
+        .map(([name, config]) => ({
+            name,
+            abbr: config.abbr ?? name,
+            color: config.color ?? 'var(--accent)',
+            codes: activeCodes(config),
+            tracked: gamesWithAccounts.value.includes(name),
+            servers: serversByGame.value[name] ?? [],
+        }))
+        .sort((a, b) => b.tracked - a.tracked),
+);
 
 const loadIcons = () =>
     Promise.all(
@@ -173,12 +226,17 @@ watch(
                 : games.value[0]?.name;
             document.addEventListener('keydown', onKeydown);
             loadIcons();
+            markCodesSeen();
         } else {
             document.removeEventListener('keydown', onKeydown);
         }
     },
     { immediate: true },
 );
+
+watch(selectedGame, () => {
+    if (body.value) body.value.scrollTop = 0;
+});
 
 onUnmounted(() => {
     document.removeEventListener('keydown', onKeydown);
@@ -189,8 +247,8 @@ const timeLeft = (deadline) => `${formatCountdown(Date.parse(deadline) - now.val
 
 const isSoon = (deadline) => Date.parse(deadline) - now.value < SOON_MS;
 
-const redeemUrl = (code) => {
-    const url = gameConfig.value?.[selectedGame.value]?.redemption_codes_url;
+const redeemUrl = (game, code) => {
+    const url = gameConfig.value?.[game]?.redemption_codes_url;
 
     return url ? url.replace('{code}', encodeURIComponent(code)) : null;
 };
@@ -282,6 +340,16 @@ const copyCode = async (code) => {
     transition: border-color 120ms ease;
 }
 
+.codes-tabs-divider {
+    flex-shrink: 0;
+    align-self: center;
+    width: 2px;
+    height: 20px;
+    margin: 0 6px 1px;
+    border-radius: 1px;
+    background: var(--accent);
+}
+
 .codes-tab-icon {
     width: 26px;
     height: 26px;
@@ -323,10 +391,26 @@ const copyCode = async (code) => {
     opacity: 1;
 }
 
+.codes-body {
+    display: grid;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.codes-list,
+.codes-empty {
+    grid-area: 1 / 1;
+}
+
+.codes-list.inactive,
+.codes-empty.inactive {
+    visibility: hidden;
+}
+
 .codes-list {
+    align-self: start;
     margin: 0;
     padding: 8px;
-    overflow-y: auto;
     list-style: none;
 }
 
@@ -343,8 +427,15 @@ const copyCode = async (code) => {
     background: var(--panel-hover);
 }
 
-.code-value {
+.code-main {
+    display: flex;
     flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.code-value {
     min-width: 0;
     overflow: hidden;
     color: var(--text);
@@ -353,6 +444,25 @@ const copyCode = async (code) => {
     letter-spacing: 0.04em;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.code-servers {
+    flex-shrink: 0;
+    max-width: 40%;
+    overflow: hidden;
+    padding: 1px 6px;
+    border: 1px solid var(--border-hover);
+    border-radius: 6px;
+    color: var(--muted2);
+    font-size: 10px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.code-row.mismatch .code-value,
+.code-row.mismatch .code-deadline {
+    opacity: 0.4;
 }
 
 .code-deadline {

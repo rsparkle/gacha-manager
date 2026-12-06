@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('api', {
     onGameDataUpdated: subscribe('game-data-updated'),
 
     getImageUrl: invoke('getImageUrl'),
+    onAssetsUpdated: subscribe('assets-updated'),
     clearImageCache: invoke('clearImageCache'),
 
     getAccountGroups: invoke('getAccountGroups'),
@@ -35,14 +36,17 @@ contextBridge.exposeInMainWorld('api', {
 
     getItems: invoke('getItems'),
     getPulls: invoke('getPulls'),
+    findPullsOwner: invoke('findPullsOwner'),
     fetchPulls: invoke('fetchPulls'),
     savePulls: invoke('savePulls'),
     exportPulls: invoke('exportPulls'),
     savePullsImage: invoke('savePullsImage'),
+    savePullsVideo: invoke('savePullsVideo'),
     onPullsImportProgress: subscribe('pulls-import-progress'),
 
     loadSettings: invoke('loadSettings'),
     saveSettings: invoke('saveSettings'),
+    getHardwareAcceleration: invoke('getHardwareAcceleration'),
 
     getUpdateState: invoke('getUpdateState'),
     downloadUpdate: invoke('downloadUpdate'),

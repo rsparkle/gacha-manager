@@ -5,69 +5,128 @@ export function rateAt(rule, pull) {
 
     if (rule.hard && pull >= rule.hard) return 1;
     if (!rule.soft || !rule.hard || pull < rule.soft) return base;
+    if (rule.plateau) return rule.plateau;
 
-    const step = (1 - base) / (rule.hard - rule.soft + 1);
+    const step = rule.step ?? (1 - base) / (rule.hard - rule.soft + 1);
 
     return Math.min(1, base + (pull - rule.soft + 1) * step);
 }
 
-export function chanceWithin(rule, current, count) {
-    let miss = 1;
+export const featuredChance = (rule) =>
+    rule?.featuredRate ?? (rule?.rateUp ? Number(rule.rateUp.split(':')[0]) / 100 : 1);
 
-    for (let pull = 1; pull <= count; pull++) miss *= 1 - rateAt(rule, current + pull);
+function featuredCycle(rule) {
+    const win = featuredChance(rule);
+    let states = new Map([[0, 1]]);
+    let length = 0;
+    let tops = 0;
 
-    return 1 - miss;
+    for (let pull = 1; pull <= rule.featuredHard; pull++) {
+        const next = new Map();
+        const forced = pull >= rule.featuredHard;
+
+        for (const [pity, mass] of states) {
+            const hit = forced ? mass : mass * rateAt(rule, pity + 1);
+            const featured = forced ? mass : hit * win;
+
+            tops += hit;
+            length += pull * featured;
+
+            if (mass - hit) next.set(pity + 1, (next.get(pity + 1) ?? 0) + mass - hit);
+            if (hit - featured) next.set(0, (next.get(0) ?? 0) + hit - featured);
+        }
+
+        states = next;
+    }
+
+    return { length, tops };
 }
 
-export function expectedPity(rule) {
-    if (!rule?.hard) return null;
+export function pityAtOdds(rule, chance) {
+    let reach = 1;
 
+    for (let pity = 1; pity < rule.hard; pity++) {
+        if (reach <= chance) return pity;
+
+        reach *= 1 - rateAt(rule, pity);
+    }
+
+    return rule.hard;
+}
+
+export function pityOdds(rule) {
+    const odds = [];
     let survive = 1;
-    let expected = 0;
 
     for (let pull = 1; pull <= rule.hard; pull++) {
         const rate = rateAt(rule, pull);
 
-        expected += pull * survive * rate;
+        odds.push(survive * rate);
         survive *= 1 - rate;
     }
 
-    return expected;
+    return odds;
 }
 
-export function bannerOdds(rule, current, perPull = null) {
+export const meanPity = (odds) => odds.reduce((sum, chance, i) => sum + (i + 1) * chance, 0);
+
+export function expectedPity(rule) {
     if (!rule?.hard) return null;
 
-    const left = Math.max(rule.hard - current, 0);
-    const softIn = rule.soft ? Math.max(rule.soft - current, 0) : null;
+    if (rule.featuredHard) {
+        const cycle = featuredCycle(rule);
 
-    return {
-        nextTen: chanceWithin(rule, current, Math.min(10, left)),
-        softIn,
-        beforeSoft: softIn > 1 ? chanceWithin(rule, current, softIn - 1) : null,
-        worstPulls: left,
-        worstCost: perPull ? left * perPull : null,
-    };
+        return cycle.length / cycle.tops;
+    }
+
+    return meanPity(pityOdds(rule));
 }
 
-export function formatChance(value) {
-    if (value === null || value === undefined) return '-';
+const lossCosts = new WeakMap();
 
-    const percent = value * 100;
+function lossCostTable(rule) {
+    const win = featuredChance(rule);
+    const cost = Array.from({ length: rule.hard }, () => new Float64Array(rule.featuredHard));
 
-    if (percent >= 99.95) return '100%';
+    for (let f = rule.featuredHard - 1; f >= 0; f--) {
+        for (let s = rule.hard - 1; s >= 0; s--) {
+            if (f + 1 >= rule.featuredHard) {
+                cost[s][f] = 1;
+                continue;
+            }
 
-    return `${percent.toFixed(percent < 10 ? 1 : 0)}%`;
+            const rate = rateAt(rule, s + 1);
+            const miss = rate < 1 ? (1 - rate) * cost[s + 1][f + 1] : 0;
+
+            cost[s][f] = 1 + miss + rate * (1 - win) * cost[0][f + 1];
+        }
+    }
+
+    return cost[0];
 }
 
-export function softPityText(odds) {
-    if (odds.softIn === null) return '-';
+export function lossCost(rule, featuredPity) {
+    if (!rule?.featuredHard || rule.guarantee !== false) return null;
+    if (!lossCosts.has(rule)) lossCosts.set(rule, lossCostTable(rule));
 
-    return odds.softIn <= 1 ? 'Active' : `${odds.softIn} pulls`;
+    const table = lossCosts.get(rule);
+
+    return table[Math.min(Math.max(featuredPity ?? 0, 0), table.length - 1)];
 }
 
-export function worstCaseText(odds, currency = '') {
-    if (odds.worstCost === null) return `${odds.worstPulls} pulls`;
+export function radianceRate({ featured, afterWin }) {
+    let share = featured.map((_, counter) => (counter === 0 ? 1 : 0));
 
-    return [`${odds.worstPulls} pulls ·`, odds.worstCost.toLocaleString('en'), currency].filter(Boolean).join(' ');
+    for (let i = 0; i < 500; i++) {
+        const next = featured.map(() => 0);
+
+        share.forEach((mass, counter) => {
+            next[afterWin[counter]] += mass * featured[counter];
+            next[Math.min(counter + 1, featured.length - 1)] += mass * (1 - featured[counter]);
+        });
+
+        share = next;
+    }
+
+    return share.reduce((sum, mass, counter) => sum + mass * featured[counter], 0);
 }

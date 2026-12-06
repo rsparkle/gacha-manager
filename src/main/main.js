@@ -14,31 +14,30 @@ import {
 
 import { createAccountService } from '../shared/accounts/accountService.js';
 import { backupFileName } from '../shared/accounts/accountsFile.js';
+import { createAssetDownloader } from '../shared/assetDownloader.js';
 import { createDeadlineNotifier } from '../shared/deadlineNotifier.js';
 import { createGameDataLoader } from '../shared/gameDataLoader.js';
 import { DEFAULT_SETTINGS, migrateSettings } from '../shared/settings.js';
 import { createUsagePing } from '../shared/usagePing.js';
 import {
     GAME_DATA_REFRESH_MS,
-    MISSING_ASSET_RETRY_MS,
-    NETWORK_RETRY_MS,
     RELEASES_URL,
     STATUS_URL,
     USAGE_URL,
     assetUrl,
     encodePath,
     fetchJson,
-    fetchWithTimeout,
 } from '../shared/remote.js';
 import { createAccountsFileStorage } from './accountsStorage.js';
 import { isOlderVersion } from './appVersion.js';
+import { createAssetRefresher, writeAsset } from './assetRefresher.js';
 import { STARTUP_ARG, parseLaunchOptions } from './launchOptions.js';
 import { resolveInside } from './safePath.js';
 import { PULL_SOURCES } from './pullSources/index.js';
 import { createPullsFileStorage } from './pullsStorage.js';
 import { createPullService } from '../shared/pulls/pullService.js';
 import { createItemsLoader } from '../shared/pulls/items.js';
-import { itemsPath } from '../shared/gameData.js';
+import { ASSETS_MANIFEST_PATH, itemsPath } from '../shared/gameData.js';
 
 import path from 'node:path';
 import { promises as fs, rmSync } from 'node:fs';
@@ -88,7 +87,7 @@ const ACCOUNTS_FILE = path.join(app.getPath('userData'), 'accounts.json');
 
 const PULLS_DIR = path.join(app.getPath('userData'), 'pulls');
 
-const ITEMS_CACHE = path.join(app.getPath('userData'), 'items');
+const ITEMS_CACHE = path.join(app.getPath('userData'), 'game-items');
 
 const RENDERER_ROOT = path.join(__dirname, '../renderer/main_window');
 
@@ -121,7 +120,7 @@ let hidingToTray = false;
 let appUpdateRequired = false;
 let appStarted = false;
 
-const missingAssets = new Map();
+const download = createAssetDownloader();
 const pendingDownloads = new Map();
 const HARDWARE_ACCELERATION = store.get('hardwareAcceleration', DEFAULT_SETTINGS.hardwareAcceleration);
 
@@ -142,6 +141,7 @@ protocol.registerSchemesAsPrivileged([
         privileges: {
             secure: true,
             standard: true,
+            corsEnabled: true,
         },
     },
 ]);
@@ -350,32 +350,20 @@ async function deleteCacheFiles(months = 4) {
     await cleanDirectory(ASSETS_CACHE);
 }
 
-async function downloadAsset(filename, localPath) {
-    const retryAt = missingAssets.get(filename);
+const readBytes = async (response) => Buffer.from(await response.arrayBuffer());
 
-    if (retryAt && Date.now() < retryAt) return;
+const assetRefresher = createAssetRefresher({
+    directory: ASSETS_CACHE,
+    fetchManifest: () => fetchJson(assetUrl(ASSETS_MANIFEST_PATH)),
+    fetchAsset: (filename) => download(filename, readBytes),
+});
 
-    try {
-        const body = await fetchWithTimeout(assetUrl(filename), 10000, (response) =>
-            response.ok ? response.arrayBuffer() : null,
-        );
+function refreshAssets() {
+    if (LAUNCH_OPTIONS.localDataDir) return;
 
-        if (!body) {
-            missingAssets.set(filename, Date.now() + MISSING_ASSET_RETRY_MS);
-            return;
-        }
-
-        await fs.mkdir(path.dirname(localPath), { recursive: true });
-
-        const tempPath = `${localPath}.tmp`;
-
-        await fs.writeFile(tempPath, Buffer.from(body));
-        await fs.rename(tempPath, localPath);
-
-        missingAssets.delete(filename);
-    } catch {
-        missingAssets.set(filename, Date.now() + NETWORK_RETRY_MS);
-    }
+    assetRefresher.refresh().then((replaced) => {
+        if (replaced) sendToWindow('assets-updated');
+    });
 }
 
 async function getImageUrl(filename) {
@@ -401,9 +389,11 @@ async function getImageUrl(filename) {
         if (LAUNCH_OPTIONS.localDataDir) return null;
 
         if (!pendingDownloads.has(filename)) {
-            const download = downloadAsset(filename, localPath).finally(() => pendingDownloads.delete(filename));
+            const pending = download(filename, async (response) =>
+                writeAsset(localPath, await readBytes(response)),
+            ).finally(() => pendingDownloads.delete(filename));
 
-            pendingDownloads.set(filename, download);
+            pendingDownloads.set(filename, pending);
         }
 
         await pendingDownloads.get(filename);
@@ -417,7 +407,9 @@ async function getImageUrl(filename) {
 
     const relativePath = path.relative(IMAGES_DIR, localPath).split(path.sep).join('/');
 
-    return `asset://cache/${encodePath(relativePath)}`;
+    const version = assetRefresher.replacedHash(relativePath);
+
+    return `asset://cache/${encodePath(relativePath)}${version ? `?v=${version}` : ''}`;
 }
 
 function registerProtocols() {
@@ -454,7 +446,16 @@ function registerProtocols() {
             return new Response(null, { status: 403 });
         }
 
-        return net.fetch(pathToFileURL(filePath).toString()).catch(() => new Response(null, { status: 404 }));
+        return net
+            .fetch(pathToFileURL(filePath).toString())
+            .then((response) => {
+                const headers = new Headers(response.headers);
+
+                headers.set('Access-Control-Allow-Origin', '*');
+
+                return new Response(response.body, { status: response.status, headers });
+            })
+            .catch(() => new Response(null, { status: 404 }));
     });
 }
 
@@ -832,6 +833,8 @@ handle('getItems', (gameName) => items.get(gameData.current?.config?.[gameName]?
 
 handle('getPulls', (query) => pulls.getPulls(query));
 
+handle('findPullsOwner', (query) => pulls.findPullsOwner(query));
+
 handle('fetchPulls', (query) => pulls.fetchPulls(query, (progress) => sendToWindow('pulls-import-progress', progress)));
 
 handle('savePulls', (payload) => pulls.savePulls(payload));
@@ -856,6 +859,20 @@ handle('savePullsImage', ({ fileName, bytes }) =>
     }),
 );
 
+const VIDEO_TYPES = { mp4: 'MP4 video', webm: 'WebM video' };
+
+handle('savePullsVideo', ({ fileName, bytes }) => {
+    const extension = path.extname(String(fileName)).slice(1).toLowerCase();
+
+    if (!VIDEO_TYPES[extension]) throw new Error('Unsupported video format');
+
+    return saveWithDialog({
+        defaultPath: path.join(app.getPath('videos'), path.basename(fileName)),
+        filters: [{ name: VIDEO_TYPES[extension], extensions: [extension] }],
+        contents: Buffer.from(bytes),
+    });
+});
+
 handle('loadSettings', () => ({ ...store.store, launchAtStartup: isLaunchAtStartup() }));
 
 handle('saveSettings', (settings) => {
@@ -871,6 +888,8 @@ handle('saveSettings', (settings) => {
             store.get('hardwareAcceleration', DEFAULT_SETTINGS.hardwareAcceleration) !== HARDWARE_ACCELERATION,
     };
 });
+
+handle('getHardwareAcceleration', () => HARDWARE_ACCELERATION);
 
 handle('getUpdateState', getUpdateState);
 
@@ -934,6 +953,7 @@ async function startApp() {
         accounts.syncCalendarMonthlySubs();
         notifier.refresh();
         gameData.refresh();
+        refreshAssets();
         checkAppStatus();
     });
 
@@ -949,7 +969,7 @@ async function startApp() {
 
     createTray();
 
-    deleteCacheFiles();
+    deleteCacheFiles().then(refreshAssets);
 
     syncMonitoring();
 
@@ -961,6 +981,7 @@ async function startApp() {
 
     setInterval(() => {
         gameData.refresh();
+        refreshAssets();
         checkAppStatus();
     }, GAME_DATA_REFRESH_MS);
 }

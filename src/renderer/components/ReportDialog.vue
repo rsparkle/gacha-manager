@@ -11,7 +11,7 @@
         @close="close"
         @submit="submit"
     >
-        <div class="report-context">
+        <div v-if="!context.games" class="report-context">
             <span class="report-game" :style="{ '--game-color': gameColor }">{{ gameAbbr }}</span>
             <span v-if="context.targetLabel" class="report-target">{{ context.targetLabel }}</span>
             <span v-if="context.server" class="report-server">{{ context.server }}</span>
@@ -20,10 +20,17 @@
         <p v-if="isCode" class="dialog-text">Mark this code as expired or not working?</p>
 
         <template v-else>
+            <label v-if="context.games" class="dialog-label">
+                Game
+                <select v-model="game" class="dialog-input" required>
+                    <option v-for="name in context.games" :key="name" :value="name">{{ name }}</option>
+                </select>
+            </label>
+
             <label v-if="pickTarget" class="dialog-label">
-                Task
+                {{ targetNoun }}
                 <select v-model="targetId" class="dialog-input" required>
-                    <option value="" disabled>Choose a task</option>
+                    <option value="" disabled>Choose a {{ targetNoun.toLowerCase() }}</option>
                     <optgroup v-for="group in targetGroups" :key="group.name" :label="group.name">
                         <option v-for="target in group.targets" :key="target.id" :value="target.id">
                             {{ target.label }}
@@ -32,7 +39,7 @@
                 </select>
             </label>
 
-            <fieldset class="dialog-fieldset">
+            <fieldset v-if="fields.length > 1" class="dialog-fieldset">
                 <legend class="dialog-label">What's wrong?</legend>
                 <div class="report-options">
                     <label
@@ -48,7 +55,10 @@
             </fieldset>
 
             <label class="dialog-label">
-                <span>Comment <span v-if="targetId !== NOT_LISTED_TARGET" class="report-optional">optional</span></span>
+                <span
+                    >Comment
+                    <span v-if="!needsComment({ targetId, field })" class="report-optional">optional</span></span
+                >
                 <textarea
                     v-model="comment"
                     class="dialog-input report-textarea"
@@ -64,7 +74,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import BaseDialog from './BaseDialog.vue';
-import { NOT_LISTED_TARGET, canSendReport, reportFields, useReport } from '../composables/useReport.js';
+import { canSendReport, needsComment, reportFields, useReport } from '../composables/useReport.js';
 import { useAccounts } from '../composables/useAccounts.js';
 import { useNotification } from '../composables/useNotification.js';
 
@@ -88,10 +98,10 @@ const PLACEHOLDERS = {
 };
 
 const ERRORS = {
-    cooldown: 'Wait a few seconds before sending another report.',
-    rate_limited: 'Too many reports right now, try again in a minute.',
-    busy: 'Too many reports right now, try again in a minute.',
-    invalid: "Something's off with this report, so it couldn't be sent.",
+    cooldown: 'Wait a few seconds before sending another report',
+    rate_limited: 'Too many reports right now, try again in a minute',
+    busy: 'Too many reports right now, try again in a minute',
+    invalid: "Something's off with this report, so it couldn't be sent",
     network: "Couldn't send the report. Check your connection and try again.",
 };
 
@@ -99,6 +109,7 @@ const { reportState: context, closeReport, sendReport } = useReport();
 const { gameConfig } = useAccounts();
 const { createNotification } = useNotification();
 
+const game = ref('');
 const targetId = ref('');
 const field = ref(null);
 const comment = ref('');
@@ -108,6 +119,7 @@ const error = ref(null);
 const isCode = computed(() => context.value?.topic === 'codes');
 const fields = computed(() => reportFields(context.value?.topic, targetId.value));
 const pickTarget = computed(() => !context.value?.targetId && context.value?.targets?.length > 0);
+const targetNoun = computed(() => context.value?.targetNoun ?? 'Task');
 
 const gameData = computed(() => gameConfig.value?.[context.value?.game]);
 const gameAbbr = computed(() => gameData.value?.abbr ?? context.value?.game);
@@ -140,6 +152,7 @@ watch(context, (value) => {
 
     const options = reportFields(value.topic, value.targetId);
 
+    game.value = value.game;
     targetId.value = value.targetId ?? '';
     field.value = options.length === 1 ? options[0] : null;
     comment.value = '';
@@ -157,7 +170,7 @@ const submit = async () => {
     error.value = null;
 
     const result = await sendReport({
-        game: context.value.game,
+        game: game.value,
         topic: context.value.topic,
         targetId: targetId.value,
         targetLabel: targetLabel.value,

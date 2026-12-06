@@ -1,8 +1,10 @@
 import { PULL_ADAPTERS } from './index.js';
-import { UIGF_VERSION, mergeRecords, pullsFileName } from './pullProcessor.js';
+import { UIGF_VERSION, mergeRecords, pullsFileName, timezoneForUid } from './pullProcessor.js';
 
 export function createPullService({ storage, appVersion, getAbbr, sources = null }) {
     const files = new Map();
+
+    const validTz = (tz) => (tz != null && tz !== 0 ? tz : null);
 
     function adapterFor(gameName) {
         const adapter = PULL_ADAPTERS[gameName];
@@ -29,7 +31,7 @@ export function createPullService({ storage, appVersion, getAbbr, sources = null
 
     function readEntry(gameName, uid) {
         const data = readFile(fileFor(gameName, uid));
-        const entry = data?.[adapterFor(gameName).uigfKey]?.find((candidate) => String(candidate.uid) === uid);
+        const entry = data?.[adapterFor(gameName).uigfKey]?.find((candidate) => String(candidate.uid) === String(uid));
 
         return entry ? { data, entry } : null;
     }
@@ -48,7 +50,7 @@ export function createPullService({ storage, appVersion, getAbbr, sources = null
         };
     }
 
-    function savePulls({ gameName, entry }) {
+    function savePulls({ gameName, entry, servers }) {
         const { uigfKey, poolOf } = adapterFor(gameName);
         const uid = String(entry.uid);
         const existing = readEntry(gameName, uid)?.entry;
@@ -65,7 +67,7 @@ export function createPullService({ storage, appVersion, getAbbr, sources = null
             [uigfKey]: [
                 {
                     uid,
-                    timezone: entry.timezone ?? existing?.timezone ?? 0,
+                    timezone: validTz(entry.timezone) ?? validTz(existing?.timezone) ?? timezoneForUid(servers, uid),
                     lang: entry.lang ?? existing?.lang ?? 'en-us',
                     list,
                 },
@@ -75,7 +77,7 @@ export function createPullService({ storage, appVersion, getAbbr, sources = null
         return { uid, added: list.length - existingList.length, total: list.length };
     }
 
-    function fetchPulls({ gameName, uid }, onProgress) {
+    function sourceFor(gameName) {
         const adapter = adapterFor(gameName);
 
         if (!sources) throw new Error('cache_desktop_only');
@@ -84,9 +86,33 @@ export function createPullService({ storage, appVersion, getAbbr, sources = null
 
         if (!source) throw new Error('unsupported_game');
 
-        const knownIds = new Set(getPulls({ gameName, uid })?.list.map((record) => String(record.id)));
+        return { adapter, source };
+    }
 
-        return source.fetchPulls(adapter, { uid, knownIds }, onProgress);
+    const links = new Map();
+
+    async function findPullsOwner({ gameName, uid }) {
+        const { adapter, source } = sourceFor(gameName);
+        const link = await source.findLink(adapter, uid);
+
+        links.set(gameName, link);
+
+        return link.owner;
+    }
+
+    async function fetchFrom({ adapter, source }, { gameName, uid }, onProgress) {
+        const link = links.get(gameName) ?? (await source.findLink(adapter, uid));
+
+        links.delete(gameName);
+
+        const owner = link.owner ?? uid;
+        const knownIds = new Set(getPulls({ gameName, uid: owner })?.list.map((record) => String(record.id)));
+
+        return source.fetchPulls(adapter, { url: link.url, uid: owner, knownIds }, onProgress);
+    }
+
+    function fetchPulls(query, onProgress) {
+        return fetchFrom(sourceFor(query.gameName), query, onProgress);
     }
 
     function exportPulls({ gameName, uid }) {
@@ -100,6 +126,7 @@ export function createPullService({ storage, appVersion, getAbbr, sources = null
     return {
         getPulls,
         savePulls,
+        findPullsOwner,
         fetchPulls,
         exportPulls,
     };

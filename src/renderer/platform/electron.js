@@ -20,6 +20,7 @@ export default {
 
     images: {
         getUrl: (file) => call('getImageUrl', file),
+        onUpdated: (callback) => api.onAssetsUpdated(callback),
     },
 
     accounts: {
@@ -47,16 +48,22 @@ export default {
 
     pulls: {
         get: (query) => call('getPulls', query),
+        findOwner: (query) => call('findPullsOwner', query),
         fetch: (payload) => call('fetchPulls', payload),
         save: (payload) => call('savePulls', payload),
         exportToFile: (query) => call('exportPulls', query),
         saveImage: (file) => call('savePullsImage', file),
+        saveVideo: (file) => call('savePullsVideo', file),
         onImportProgress: (callback) => api.onPullsImportProgress(callback),
     },
 
     settings: {
         load: () => call('loadSettings'),
         save: (settings) => call('saveSettings', settings),
+    },
+
+    graphics: {
+        hardwareAcceleration: () => call('getHardwareAcceleration'),
     },
 
     desktop: {

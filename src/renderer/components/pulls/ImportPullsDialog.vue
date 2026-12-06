@@ -31,9 +31,37 @@
             </div>
         </fieldset>
 
-        <p v-if="source === 'cache'" class="dialog-text">
-            Open your {{ historyName }} in game first, then click Import.
-        </p>
+        <div v-if="source === 'cache'" class="import-cache-note">
+            <p class="dialog-text">Open your {{ historyName }} in game first, then click Import.</p>
+            <InfoHint v-if="adapter.source === 'hoyo'" title='How "From game" works'>
+                <p class="dialog-text">This is the same method most pull trackers use:</p>
+                <ol class="import-steps dialog-text">
+                    <li>
+                        Reads the game's log file in <code>AppData\LocalLow</code> to find where the game is installed.
+                    </li>
+                    <li>
+                        Finds the game's web cache file (<code>webCaches\…\data_2</code>). This is where your
+                        {{ historyName }} page gets saved when you open it in game.
+                    </li>
+                    <li>
+                        Copies that file to a temp folder, reads it, and deletes the copy right away. The original is
+                        never modified.
+                    </li>
+                    <li>
+                        Pulls the {{ historyName }} link out of the copy. The link has a temporary key the game created
+                        when you opened the history.
+                    </li>
+                    <li>
+                        Uses that link to load your history from HoYoverse's official servers, one page at a time, and
+                        stops when it reaches pulls you already have.
+                    </li>
+                </ol>
+                <p class="dialog-text">
+                    It doesn't touch the game itself, doesn't need your login, and doesn't save the link or the key. The
+                    only thing it connects to is HoYoverse's own servers.
+                </p>
+            </InfoHint>
+        </div>
 
         <template v-else>
             <label class="import-file">
@@ -48,7 +76,8 @@
                     <a v-if="format.url" :href="format.url" target="_blank" rel="noopener noreferrer">{{
                         format.label
                     }}</a>
-                    <span v-else>{{ format.label }}</span>{{ index < fileFormats.length - 1 ? ', ' : '' }}
+                    <span v-else>{{ format.label }}</span
+                    >{{ index < fileFormats.length - 1 ? ', ' : '' }}
                 </template>
             </p>
 
@@ -59,7 +88,7 @@
         </template>
 
         <p v-if="busy && progress" class="dialog-text import-progress" aria-live="polite">
-            {{ progress.banner }}: logged {{ progress.count }} pulls
+            {{ progress.banner }}: {{ formatPulls(progress.count) }} found
         </p>
     </BaseDialog>
 </template>
@@ -68,8 +97,10 @@
 import { computed, ref, watch } from 'vue';
 import platform from '#platform';
 import BaseDialog from '../BaseDialog.vue';
+import InfoHint from '../InfoHint.vue';
 import { PULL_ADAPTERS } from '../../../shared/pulls/index.js';
 import { importersFor } from '../../../shared/pulls/importers/index.js';
+import { formatPulls } from '../../../shared/pulls/format.js';
 
 const props = defineProps({
     open: { type: Boolean, default: false },
@@ -93,7 +124,10 @@ const cacheHint = computed(() => {
 
 const importers = computed(() => importersFor(adapter.value));
 
-const fileFormats = computed(() => [...importers.value, { label: 'UIGF files' }]);
+const fileFormats = computed(() => [
+    ...importers.value,
+    ...(adapter.value.source === 'hoyo' ? [{ label: 'UIGF files' }] : []),
+]);
 
 const accept = computed(() =>
     ['.json', 'application/json', ...importers.value.flatMap((importer) => importer.extensions ?? [])].join(','),
@@ -195,6 +229,25 @@ const submit = () => {
     line-height: 1.35;
 }
 
+.import-cache-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.import-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-left: 18px;
+}
+
+.import-steps code {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
 .import-file {
     display: flex;
     align-items: center;
@@ -251,7 +304,7 @@ const submit = () => {
 
 .import-progress {
     color: var(--accent);
-    font-variant-numeric: tabular-nums;
+    font-family: var(--font-mono);
 }
 
 .import-file-name {

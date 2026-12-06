@@ -1,35 +1,69 @@
 <template>
-    <Transition name="confirm">
-        <div v-if="confirmState" class="confirm-overlay" @click.self="confirmState.onCancel()">
-            <div class="confirm-dialog">
-                <p class="confirm-message">{{ confirmState.message }}</p>
-                <div class="confirm-actions">
-                    <button class="confirm-btn confirm-btn--cancel" @click="confirmState.onCancel()">
-                        {{ confirmState.cancelText }}
-                    </button>
-                    <button class="confirm-btn confirm-btn--danger" @click="confirmState.onConfirm()">
-                        {{ confirmState.confirmText }}
-                    </button>
-                </div>
+    <dialog ref="dialog" class="confirm-overlay" @cancel.prevent="cancel" @keydown.esc.stop @click="onClick">
+        <div v-if="shown" class="confirm-dialog">
+            <p class="confirm-message">{{ shown.message }}</p>
+            <div class="confirm-actions">
+                <button class="confirm-btn confirm-btn--cancel" @click="shown.onCancel()">
+                    {{ shown.cancelText }}
+                </button>
+                <button class="confirm-btn confirm-btn--danger" @click="shown.onConfirm()">
+                    {{ shown.confirmText }}
+                </button>
             </div>
         </div>
-    </Transition>
+    </dialog>
 </template>
 
 <script setup>
+import { nextTick, ref, watch } from 'vue';
 import { useConfirm } from '../composables/useConfirm.js';
+
 const { confirmState } = useConfirm();
+
+const dialog = ref(null);
+const shown = ref(null);
+
+watch(confirmState, async (state) => {
+    if (!state) {
+        dialog.value?.close();
+        return;
+    }
+
+    shown.value = state;
+    await nextTick();
+    if (!dialog.value.open) dialog.value.showModal();
+});
+
+const cancel = () => confirmState.value?.onCancel();
+
+const onClick = (event) => {
+    if (event.target === dialog.value) cancel();
+};
 </script>
 
 <style scoped>
 .confirm-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    border: none;
+    background: transparent;
+    overflow: visible;
+}
+
+.confirm-overlay[open] {
+    animation: confirm-in 120ms ease-out;
+}
+
+.confirm-overlay::backdrop {
     background: var(--overlay);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    animation: confirm-in 120ms ease-out;
+}
+
+@keyframes confirm-in {
+    from {
+        opacity: 0;
+    }
 }
 
 .confirm-dialog {
@@ -93,15 +127,5 @@ const { confirmState } = useConfirm();
     background: color-mix(in srgb, var(--danger) 14%, transparent);
     border-color: color-mix(in srgb, var(--danger) 45%, transparent);
     color: var(--danger);
-}
-
-.confirm-enter-active,
-.confirm-leave-active {
-    transition: opacity 120ms;
-}
-
-.confirm-enter-from,
-.confirm-leave-to {
-    opacity: 0;
 }
 </style>

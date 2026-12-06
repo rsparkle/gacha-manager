@@ -5,32 +5,9 @@
                 <span v-if="hasUrgentTasks(game.name)" class="urgent-orb" />
             </template>
             <template #footer>
-                <div ref="gamePickerAnchor" class="add-game-wrapper">
-                    <Transition name="popover">
-                        <div v-if="showGamePicker" class="game-picker">
-                            <div
-                                v-for="game in missingGames"
-                                :key="game.name"
-                                class="game-picker-item"
-                                @click="addGame(game)"
-                            >
-                                {{ gameLabel(game) }}
-                            </div>
-                            <div class="game-picker-item game-picker-item--custom" @click="addCustomGame">
-                                + Custom game
-                            </div>
-                        </div>
-                    </Transition>
-                    <button
-                        class="add-game"
-                        aria-label="Add game"
-                        :aria-expanded="showGamePicker"
-                        @click="showGamePicker = !showGamePicker"
-                    >
-                        <span aria-hidden="true">+</span>
-                        <span class="add-game-text">Add Game</span>
-                    </button>
-                </div>
+                <AddGameButton :games="missingGames" @pick="addGame">
+                    <div class="game-picker-item game-picker-item--custom" @click="addCustomGame">+ Custom game</div>
+                </AddGameButton>
 
                 <div class="recent-codes-wrapper">
                     <button class="add-game" aria-label="Recent codes" @click="showRecentCodes = true">
@@ -54,6 +31,7 @@
                             />
                         </svg>
                         <span class="add-game-text">Recent Codes</span>
+                        <span v-if="hasNewCodes" class="urgent-orb" />
                     </button>
                 </div>
             </template>
@@ -63,28 +41,7 @@
                 <div class="hero">
                     <img v-if="heroImage" :src="heroImage" class="hero-img" />
                     <div class="hero-title-row">
-                        <button
-                            class="btn-favorite"
-                            :class="{ active: isFavorite }"
-                            :title="isFavorite ? 'Favorite game' : 'Set as favorite game'"
-                            :aria-pressed="isFavorite"
-                            @click="toggleFavorite"
-                        >
-                            <svg
-                                width="18"
-                                height="18"
-                                viewBox="0 0 24 24"
-                                :fill="isFavorite ? 'currentColor' : 'none'"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                            >
-                                <polygon
-                                    points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
-                                />
-                            </svg>
-                        </button>
+                        <FavoriteButton :active="isFavorite" @toggle="toggleFavorite" />
                         <template v-if="isCustomGame">
                             <input
                                 v-if="gameNameEdit.editing"
@@ -331,31 +288,10 @@
                 <AccountTabs
                     :accounts="selectedGame.accounts"
                     :selected-id="selectedAccount?.id"
+                    :rename="saveLabel"
                     @select="selectedAccountId = $event"
+                    @add="addAccount"
                 >
-                    <template #label="{ account }">
-                        <span v-if="!labelEdit.isEditing(account.id)" @click.stop="startLabelEdit(account)">
-                            {{ account.label || account.uid || 'New Account' }}
-                        </span>
-
-                        <input
-                            v-else
-                            :ref="(el) => (labelEdit.input = el)"
-                            v-model="labelEdit.value"
-                            class="account-label-input"
-                            type="text"
-                            :style="{ width: Math.max(labelEdit.value.length, 4) + 1 + 'ch' }"
-                            @keydown.enter.prevent="labelEdit.commit()"
-                            @keydown.esc.prevent="labelEdit.cancel()"
-                            @keydown.tab.prevent="commitAndMoveToNext(account)"
-                            @blur="labelEdit.finish()"
-                        />
-                    </template>
-
-                    <template #list-end>
-                        <div class="account-tab-add" @click="insertAccount">+</div>
-                    </template>
-
                     <div v-if="!isCustomGame" class="monthly-sub">
                         <div @click="startMonthlySubEdit">
                             <template v-if="!monthlySubEdit.editing">
@@ -507,6 +443,10 @@
                     <AppFooter />
                 </div>
             </div>
+
+            <GameEmptyState v-else :games="missingGames" message="Pick a game to start tracking tasks" @pick="addGame">
+                <button class="game-empty-btn" @click="addCustomGame">+ Custom game</button>
+            </GameEmptyState>
         </div>
     </div>
 
@@ -534,13 +474,19 @@ import { taskProgress, isUrgent, isMonthlySubUrgent } from '../../shared/tasks.j
 import { slugify, formatCountdown, gameLabel } from '../../shared/format.js';
 import { CUSTOM_GAME_NAME_MAX } from '../../shared/accounts/customData.js';
 import { serverForUid } from '../../shared/gameData.js';
+import { PULL_GAMES } from '../../shared/pulls/index.js';
 import { themeAsset } from '../themes.js';
 import BellIcon from '../components/BellIcon.vue';
 import RecentCodesModal from '../components/RecentCodesModal.vue';
+import { hasUnseenCodes } from '../lib/codes.js';
 import CustomTaskDialog from '../components/CustomTaskDialog.vue';
 import GameList from '../components/GameList.vue';
 import AccountTabs from '../components/AccountTabs.vue';
+import GameEmptyState from '../components/GameEmptyState.vue';
+import AddGameButton from '../components/AddGameButton.vue';
 import { useGameSelection } from '../composables/useGameSelection.js';
+import { useAccountActions } from '../composables/useAccountActions.js';
+import FavoriteButton from '../components/FavoriteButton.vue';
 import { NOT_LISTED_TARGET, useReport } from '../composables/useReport.js';
 import { useInlineEdit } from '../composables/useInlineEdit.js';
 import AppFooter from '../components/AppFooter.vue';
@@ -551,7 +497,6 @@ const { createNotification } = useNotification();
 const {
     gameConfig,
     accountsPerGame,
-    insertAccounts,
     updateAccount,
     deleteAccount: removeAccount,
     setTaskCompleted,
@@ -564,10 +509,7 @@ const { openReport } = useReport();
 
 const desktop = platform.desktop;
 
-const defaultServer = (gameName) => Object.keys(gameConfig.value?.[gameName]?.servers ?? {})[0];
-
 const gameImages = ref({});
-const showGamePicker = ref(false);
 const showRecentCodes = ref(false);
 const showCustomTaskDialog = ref(false);
 const editingTask = ref(null);
@@ -575,7 +517,6 @@ const failedImages = ref(new Set());
 
 const editingServer = ref(false);
 const serverAnchor = ref(null);
-const gamePickerAnchor = ref(null);
 
 const tasksScroll = ref(null);
 
@@ -591,8 +532,23 @@ const detectServer = (uid) => {
     return serverForUid(servers, uid);
 };
 
+const hasPullsFor = async (uid) => {
+    if (!uid || !PULL_GAMES.includes(selectedGame.value.name)) return false;
+
+    try {
+        return Boolean(await platform.pulls.get({ gameName: selectedGame.value.name, uid }));
+    } catch {
+        return false;
+    }
+};
+
 const saveUid = async (uid, accountId) => {
     if (selectedAccount.value?.id !== accountId) return true;
+
+    if (selectedGame.value.accounts.some((account) => account.id !== accountId && account.uid === uid)) {
+        createNotification('error', 'Another account in this game already uses this UID!', 2000);
+        return false;
+    }
 
     if (isCustomGame.value) {
         return run(() => updateAccount(selectedGame.value.name, accountId, { uid }), 'Account updated!');
@@ -605,6 +561,19 @@ const saveUid = async (uid, accountId) => {
         return false;
     }
 
+    const previous = selectedAccount.value.uid;
+
+    if (
+        uid !== previous &&
+        (await hasPullsFor(previous)) &&
+        !(await confirm(
+            `If you change the UID, this account will lose sync with the pulls saved for UID ${previous}, unless you create an account with that UID. Proceed?`,
+            { confirmText: 'Proceed' },
+        ))
+    ) {
+        return true;
+    }
+
     const server = detectServer(uid);
 
     if (!server) createNotification('error', "Couldn't detect server, pick it manually.", 2000);
@@ -614,12 +583,6 @@ const saveUid = async (uid, accountId) => {
         server ? 'Account updated!' : "UID saved, but the server couldn't be detected. Pick it manually.",
         server ? 1000 : 3000,
     );
-};
-
-const saveLabel = async (label, accountId) => {
-    if (label === findAccount(accountId)?.label) return true;
-
-    return run(() => updateAccount(selectedGame.value.name, accountId, { label }), 'Account updated!');
 };
 
 const saveMonthlySub = async (raw, accountId) => {
@@ -648,7 +611,6 @@ const saveGameName = async (name, gameKey) => {
 };
 
 const uidEdit = useInlineEdit({ read: () => selectedAccount.value?.uid ?? '', save: saveUid });
-const labelEdit = useInlineEdit({ read: (accountId) => findAccount(accountId)?.label ?? '', save: saveLabel });
 const monthlySubEdit = useInlineEdit({
     read: () => selectedAccount.value?.monthlySubRemaining ?? 0,
     save: saveMonthlySub,
@@ -657,18 +619,29 @@ const gameNameEdit = useInlineEdit({ read: () => selectedGame.value?.displayName
 
 const currentGameConfig = computed(() => gameConfig.value?.[selectedGame.value?.name]);
 
+const hasNewCodes = computed(() =>
+    hasUnseenCodes(
+        gameConfig.value,
+        settings.value.seenCodes,
+        trackedGames.value,
+    ),
+);
+
 const trackedGames = computed(() => accountsPerGame.value.filter((game) => game.accounts.length > 0));
 
-const { selectedGameName, selectedAccountId, selectedGame, selectedAccount, selectGame } =
+const { selectedGameName, selectedAccountId, selectedGame, selectedAccount, selectGame, isFavorite, toggleFavorite } =
     useGameSelection(trackedGames);
+
+const { run, addGame, addAccount, saveLabel } = useAccountActions({
+    selectedGame,
+    selectedAccount,
+    selectedGameName,
+    selectedAccountId,
+});
 
 const isCustomGame = computed(() => Boolean(selectedGame.value?.custom));
 
 const taskCategories = computed(() => Object.keys(selectedAccount.value?.tasks ?? {}));
-
-const isFavorite = computed(
-    () => Boolean(selectedGame.value) && settings.value.favoriteGame === selectedGame.value.name,
-);
 
 const missingGames = computed(() => accountsPerGame.value.filter((g) => g.accounts.length === 0));
 
@@ -703,7 +676,6 @@ const hasUrgentTasks = (gameName) =>
         ) ?? false;
 
 watch([selectedGameName, selectedAccountId], () => {
-    labelEdit.cancel();
     uidEdit.cancel();
     monthlySubEdit.cancel();
     gameNameEdit.cancel();
@@ -738,26 +710,6 @@ const maintenanceShort = computed(() =>
     maintenanceOngoing.value ? `${maintenanceTime.value} left` : `in ${maintenanceTime.value}`,
 );
 
-const run = async (action, successMessage, duration = 1000) => {
-    try {
-        await action();
-        createNotification('success', successMessage, duration);
-        return true;
-    } catch (err) {
-        createNotification('error', `Error: ${err.message}`, 2000);
-        return false;
-    }
-};
-
-const serverFor = (game) => (game.custom ? '' : defaultServer(game.name));
-
-const insertAccount = async () => {
-    const gameName = selectedGame.value.name;
-    const server = selectedAccount.value?.server ?? serverFor(selectedGame.value);
-
-    await run(() => insertAccounts([{ name: gameName, server }]), 'Account created!');
-};
-
 const deleteAccount = async () => {
     const ok = await confirm('Are you sure you want to delete this account?', { confirmText: 'Delete' });
     if (!ok) return;
@@ -765,15 +717,7 @@ const deleteAccount = async () => {
     await run(() => removeAccount(selectedGame.value.name, selectedAccount.value.id), 'Account deleted!');
 };
 
-const addGame = async (game) => {
-    showGamePicker.value = false;
-
-    await run(() => insertAccounts([{ name: game.name, server: serverFor(game) }]), 'Account created!');
-};
-
 const addCustomGame = async () => {
-    showGamePicker.value = false;
-
     let created;
 
     try {
@@ -831,29 +775,6 @@ const toggleTask = async (task) => {
 
 const startUidEdit = () => uidEdit.start(selectedAccount.value.id);
 
-const startLabelEdit = (account) => {
-    if (selectedAccount.value.id !== account.id) {
-        selectedAccountId.value = account.id;
-        return;
-    }
-
-    labelEdit.start(account.id);
-};
-
-const commitAndMoveToNext = async (account) => {
-    if (!(await labelEdit.commit())) return;
-
-    const accounts = selectedGame.value.accounts;
-    const index = accounts.findIndex((candidate) => candidate.id === account.id);
-    const next = index === -1 ? null : accounts[index + 1];
-
-    if (!next) return;
-
-    selectedAccountId.value = next.id;
-    await nextTick();
-    labelEdit.start(next.id);
-};
-
 const startMonthlySubEdit = () => {
     if (!monthlySubEdit.editing) monthlySubEdit.start(selectedAccount.value.id);
 };
@@ -880,21 +801,11 @@ const handleClickOutside = (e) => {
     if (serverAnchor.value && !serverAnchor.value.contains(e.target)) {
         editingServer.value = false;
     }
-
-    if (gamePickerAnchor.value && !gamePickerAnchor.value.contains(e.target)) {
-        showGamePicker.value = false;
-    }
 };
 
 const toggleAndSaveSetting = (map, gameName, accountId) => {
     toggleSetting(map, gameName, accountId);
     saveSettings();
-};
-
-const toggleFavorite = () => {
-    selectedGameName.value = selectedGame.value.name;
-    settings.value.favoriteGame = isFavorite.value ? null : selectedGame.value.name;
-    saveSettings(true);
 };
 
 const toggleAutomation = async () => {

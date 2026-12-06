@@ -4,14 +4,15 @@ import { promises as fs } from 'node:fs';
 import { net } from 'electron';
 
 const LOCAL_LOW = path.join(os.homedir(), 'AppData', 'LocalLow');
-const GACHA_URL = /https:\/\/[^\0\s"'<>]+?\/api\/get(?:Ld)?GachaLog\?[^\0\s"'<>]+/g;
+const GACHA_URL = /https:\/\/[^\0-\x20\x7f-\xff"'<>]+?\/api\/get(?:Ld)?GachaLog(?:V\d+)?\?[^\0-\x20\x7f-\xff"'<>]+/g;
+const ALLOWED_DOMAINS = ['hoyoverse.com', 'mihoyo.com'];
 const WEB_CACHES = 'webCaches';
 const CACHE_FILE = ['Cache', 'Cache_Data', 'data_2'];
 
 const PAGE_SIZE = 20;
 const REQUEST_DELAY_MS = 500;
-const RETRY_DELAY_MS = 2000;
-const MAX_RETRIES = 3;
+const RETRY_DELAYS_MS = [2000, 4000, 8000, 16000];
+const REQUEST_TIMEOUT_MS = 15000;
 const RETCODE_AUTHKEY_EXPIRED = -101;
 const RETCODE_TOO_FREQUENT = -110;
 
@@ -31,7 +32,7 @@ const GAMES = {
     hkrpg: {
         gachaTypeParam: 'gacha_type',
         uigfFields: (pull) => ({ gacha_id: pull.gacha_id ?? '' }),
-        endpoints: { 21: 'getLdGachaLog', 22: 'getLdGachaLog' },
+        endpoints: { default: 'getGachaLog', 21: 'getLdGachaLog', 22: 'getLdGachaLog' },
         cache: {
             logFolders: [
                 ['Cognosphere', 'Star Rail'],
@@ -46,8 +47,9 @@ const GAMES = {
         uigfFields: (pull, banner) => ({ gacha_type: banner.gachaType, gacha_id: pull.gacha_id ?? '' }),
         cache: {
             logFolders: [
-                ['miHoYo', 'ZenlessZoneZero'],
+                ['Cognosphere', 'Zenless Zone Zero'],
                 ['miHoYo', '绝区零'],
+                ['miHoYo', 'ZenlessZoneZero'],
             ],
             logFiles: ['Player.log', 'Player-prev.log'],
             dataDir: /[A-Z]:[\\/][^\r\n:*?"<>|]*?ZenlessZoneZero_Data/gi,
@@ -116,18 +118,22 @@ async function findCacheFile(dataDir) {
 async function readCopy(file) {
     const copy = path.join(os.tmpdir(), `gacha-manager-cache-${process.pid}-${Date.now()}`);
 
-    await fs.copyFile(file, copy);
-
     try {
+        await fs.copyFile(file, copy);
+
         return await fs.readFile(copy);
     } finally {
         await fs.rm(copy, { force: true });
     }
 }
 
+const isAllowedHost = (hostname) => ALLOWED_DOMAINS.some((domain) => hostname.endsWith(`.${domain}`));
+
 function authkeyOf(url) {
     try {
-        return new URL(url).searchParams.get('authkey');
+        const { hostname, searchParams } = new URL(url);
+
+        return isAllowedHost(hostname) ? searchParams.get('authkey') : null;
     } catch {
         return null;
     }
@@ -159,11 +165,13 @@ async function findGachaLogUrls(adapter) {
 function pageUrl(baseUrl, adapter, banner, endId, size = PAGE_SIZE) {
     const game = gameOf(adapter);
     const url = new URL(baseUrl);
-    const endpoint = game.endpoints?.[banner.gachaType];
-
+    const endpoint = game.endpoints?.[banner.gachaType] ?? game.endpoints?.default;
     if (endpoint) url.pathname = url.pathname.replace(/[^/]+$/, endpoint);
 
+    if (game.gachaTypeParam !== 'gacha_type') url.searchParams.delete('gacha_type');
+    url.searchParams.delete('begin_id');
     url.searchParams.set(game.gachaTypeParam, banner.gachaType);
+    url.searchParams.set('page', '1');
     url.searchParams.set('size', String(size));
     url.searchParams.set('end_id', endId);
     url.searchParams.set('lang', 'en-us');
@@ -181,21 +189,39 @@ async function waitForTurn() {
     nextRequestAt = Date.now() + REQUEST_DELAY_MS;
 }
 
+async function requestPage(url) {
+    try {
+        const response = await net.fetch(url, {
+            cache: 'no-store',
+            credentials: 'omit',
+            redirect: 'error',
+            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+
+        if (!response.ok) throw new Error(`http_${response.status}`);
+
+        return await response.json();
+    } catch (err) {
+        if (err.name === 'TimeoutError') throw new Error('request_timeout', { cause: err });
+
+        throw err;
+    }
+}
+
 async function fetchPage(url) {
     for (let attempt = 0; ; attempt++) {
         await waitForTurn();
 
-        const response = await net.fetch(url);
-
-        if (!response.ok) throw new Error(`http_${response.status}`);
-
-        const { retcode, data } = await response.json();
+        const { retcode, message, data } = await requestPage(url);
 
         if (retcode === 0) return data;
-        if (retcode === RETCODE_AUTHKEY_EXPIRED) throw new Error('authkey_expired');
 
-        if (retcode === RETCODE_TOO_FREQUENT && attempt < MAX_RETRIES) {
-            await sleep(RETRY_DELAY_MS);
+        if (retcode === RETCODE_AUTHKEY_EXPIRED || (retcode === -1 && /auth\s*key/i.test(message ?? ''))) {
+            throw new Error('authkey_expired');
+        }
+
+        if (retcode === RETCODE_TOO_FREQUENT && attempt < RETRY_DELAYS_MS.length) {
+            await sleep(RETRY_DELAYS_MS[attempt]);
             continue;
         }
 
@@ -219,7 +245,7 @@ export async function fetchGachaLog(baseUrl, adapter, onProgress, knownIds) {
             const stopAt = list.findIndex((pull) => knownIds.has(String(pull.id)));
             const fresh = stopAt === -1 ? list : list.slice(0, stopAt);
 
-            timeZone ??= data?.region_time_zone ?? null;
+            if (data?.region_time_zone) timeZone ??= data.region_time_zone;
 
             if (list.length === 0) break;
 
@@ -229,7 +255,8 @@ export async function fetchGachaLog(baseUrl, adapter, onProgress, knownIds) {
 
             onProgress({ banner: banner.label, count });
 
-            if (fresh.length < list.length || list.length < PAGE_SIZE) break;
+            const pageSize = Number(data?.size) || PAGE_SIZE;
+            if (fresh.length < list.length || list.length < pageSize) break;
         }
     }
 
@@ -247,8 +274,6 @@ async function ownerOf(baseUrl, adapter) {
 }
 
 export async function pickGachaLogUrl(urls, adapter, uid) {
-    if (urls.length === 1) return urls[0];
-
     let fallback = null;
 
     for (const url of urls) {
@@ -262,9 +287,9 @@ export async function pickGachaLogUrl(urls, adapter, uid) {
             throw err;
         }
 
-        if (uid && owner === String(uid)) return url;
+        if (!uid || owner === String(uid)) return { url, owner };
 
-        fallback ??= url;
+        fallback ??= { url, owner };
     }
 
     if (!fallback) throw new Error('authkey_expired');
@@ -299,10 +324,12 @@ export function toUigfEntry(adapter, { pulls, timeZone }, { uid, knownIds }) {
     };
 }
 
-async function fetchPulls(adapter, { uid = null, knownIds = new Set() } = {}, onProgress = () => {}) {
-    const url = await pickGachaLogUrl(await findGachaLogUrls(adapter), adapter, uid);
+async function findLink(adapter, uid) {
+    return pickGachaLogUrl(await findGachaLogUrls(adapter), adapter, uid);
+}
 
+async function fetchPulls(adapter, { url, uid = null, knownIds = new Set() }, onProgress = () => {}) {
     return toUigfEntry(adapter, await fetchGachaLog(url, adapter, onProgress, knownIds), { uid, knownIds });
 }
 
-export default { fetchPulls };
+export default { findLink, fetchPulls };

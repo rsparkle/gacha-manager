@@ -21,6 +21,14 @@ function isDateKey(value) {
     return typeof value === 'string' && DATE.test(value) && toDateKey(value) === value;
 }
 
+function isInstant(value) {
+    return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value));
+}
+
+function livestreamDay(value, game) {
+    return isDateKey(value) ? value : toDateKey(localDate(new Date(value), game.global_utc_offset));
+}
+
 function firstEvent(events, baseKey) {
     const match = Object.entries(events).find(([key]) => key === baseKey || key.startsWith(`${baseKey}_`));
 
@@ -222,7 +230,12 @@ describe(`game data from ${source}`, () => {
                     expect(Number.isInteger(patch.version_duration) && patch.version_duration > 0, key).toBe(true);
                     expect(Number.isInteger(patch.second_phase_offset ?? 0), key).toBe(true);
                     expect(typeof patch.is_version_duration_confirmed, key).toBe('boolean');
-                    expect(patch.livestream_date == null || isDateKey(patch.livestream_date), key).toBe(true);
+                    expect(
+                        patch.livestream_date == null ||
+                            isDateKey(patch.livestream_date) ||
+                            isInstant(patch.livestream_date),
+                        key,
+                    ).toBe(true);
 
                     for (const characters of Object.values(patch.phase_characters ?? {})) {
                         expect(Array.isArray(characters), key).toBe(true);
@@ -275,9 +288,10 @@ describe(`game data from ${source}`, () => {
                     }
 
                     if (patch.livestream_date) {
-                        expect(inside(patch.livestream_date), `${patch.version} livestream ${patch.livestream_date}`).toBe(
-                            true,
-                        );
+                        expect(
+                            inside(livestreamDay(patch.livestream_date, game)),
+                            `${patch.version} livestream ${patch.livestream_date}`,
+                        ).toBe(true);
                     }
                 }
             });

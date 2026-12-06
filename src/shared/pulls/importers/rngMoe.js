@@ -3,7 +3,7 @@ import { timeFromUnix, timezoneForUid } from '../pullProcessor.js';
 const STORE = '0';
 
 const GAMES = {
-    nap: { game: 'zzz', gachaTypes: { 1001: '1', 2001: '2', 3001: '3', 5001: '5' } },
+    nap: { game: 'zzz', gachaTypes: { 1001: '1', 2001: '2', 3001: '3', 5001: '5', 12001: '102', 13001: '103' } },
 };
 
 function detect(data) {

@@ -180,6 +180,11 @@ describe('canSendReport', () => {
         expect(canSendReport({ targetId: NOT_LISTED_TARGET, field: 'missing', comment: '   ' })).toBe(false);
         expect(canSendReport({ targetId: NOT_LISTED_TARGET, field: 'missing', comment: 'Hollow Zero' })).toBe(true);
     });
+
+    it('something else on a listed target needs a comment', () => {
+        expect(canSendReport({ targetId: 'luck_line', field: 'other', comment: '' })).toBe(false);
+        expect(canSendReport({ targetId: 'luck_line', field: 'other', comment: 'Wrong value' })).toBe(true);
+    });
 });
 
 describe('other reports', () => {

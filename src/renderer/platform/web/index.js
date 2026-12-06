@@ -5,6 +5,7 @@ import { createGameDataLoader } from '../../../shared/gameDataLoader.js';
 import { GAME_DATA_REFRESH_MS, USAGE_URL } from '../../../shared/remote.js';
 import { createUsagePing } from '../../../shared/usagePing.js';
 import { downloadBlob, downloadTextFile, pickTextFile } from './files.js';
+import { detectHardwareAcceleration } from './graphics.js';
 import { createImageResolver } from './images.js';
 import { ensurePermission, showNotification } from './notifications.js';
 import { createPullService } from '../../../shared/pulls/pullService.js';
@@ -57,8 +58,12 @@ const gameData = createGameDataLoader({
     },
 });
 
+const pullsStorage = createPullsStorage();
+
+const pullsReady = () => Promise.all([ready(), pullsStorage.load()]);
+
 const pulls = createPullService({
-    storage: createPullsStorage(),
+    storage: pullsStorage,
     appVersion: __APP_VERSION__,
     getAbbr: (gameName) => gameData.current?.config?.[gameName]?.abbr,
 });
@@ -157,6 +162,7 @@ export default {
 
     images: {
         getUrl: createImageResolver(),
+        onUpdated: () => () => {},
     },
 
     accounts: {
@@ -203,22 +209,27 @@ export default {
 
     pulls: {
         get: async (query) => {
-            await ready();
+            await pullsReady();
 
             return structuredClone(pulls.getPulls(query));
         },
+        findOwner: (query) => pulls.findPullsOwner(query),
         fetch: async (query) => {
-            await ready();
+            await pullsReady();
 
             return pulls.fetchPulls(query);
         },
         save: async (payload) => {
-            await ready();
+            await pullsReady();
 
-            return pulls.savePulls(payload);
+            const result = pulls.savePulls(payload);
+
+            await pullsStorage.flush();
+
+            return result;
         },
         exportToFile: async (query) => {
-            await ready();
+            await pullsReady();
 
             const file = pulls.exportPulls(query);
 
@@ -233,6 +244,11 @@ export default {
 
             return true;
         },
+        saveVideo: async ({ fileName, bytes }) => {
+            downloadBlob(fileName, new Blob([bytes], { type: fileName.endsWith('.mp4') ? 'video/mp4' : 'video/webm' }));
+
+            return true;
+        },
         onImportProgress: () => () => {},
     },
 
@@ -244,6 +260,10 @@ export default {
 
             return { ...result, restartRequired: false, notificationsBlocked: !notificationsAllowed };
         },
+    },
+
+    graphics: {
+        hardwareAcceleration: async () => detectHardwareAcceleration(),
     },
 
     desktop: null,

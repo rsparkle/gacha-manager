@@ -75,7 +75,7 @@ describe('mergeRecords', () => {
 });
 
 describe('parseUigfData', () => {
-    const adapter = { uigfKey: 'hkrpg' };
+    const adapter = { uigfKey: 'hkrpg', source: 'hoyo' };
     const file = (version, entries) => ({ info: { version }, hkrpg: entries });
 
     it('picks the entry for the preferred uid', () => {
@@ -92,7 +92,11 @@ describe('parseUigfData', () => {
     });
 
     it('rejects other versions', () => {
-        expect(() => parseUigfData(adapter, file('v3.0', []), '1')).toThrow('unsupported_file_version');
+        expect(() => parseUigfData(adapter, file('v3.0', []), '1')).toThrow('unsupported_uigf_version');
+    });
+
+    it('rejects unknown files for games without UIGF', () => {
+        expect(() => parseUigfData({ uigfKey: 'nte' }, { records: [] }, '1')).toThrow('unsupported_file');
     });
 
     it('rejects files without pulls for the game', () => {

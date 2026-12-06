@@ -375,6 +375,31 @@ textarea {
     }
 }
 
+.hint-badge {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-self: center;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--border-hover);
+    border-radius: 50%;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    transition:
+        border-color 120ms ease,
+        color 120ms ease;
+}
+
+.hint-badge:hover,
+.hint-badge:focus-visible {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

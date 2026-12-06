@@ -5,6 +5,7 @@ export const REPORT_FIELDS = {
     codes: ['expired'],
     tasks: ['name', 'deadline', 'category'],
     schedule: ['name', 'date'],
+    pulls: ['other'],
 };
 
 export const NOT_LISTED_TARGET = 'not-listed';
@@ -14,10 +15,12 @@ export function reportFields(topic, targetId) {
     return targetId === NOT_LISTED_TARGET ? OTHER_FIELDS : (REPORT_FIELDS[topic] ?? []);
 }
 
+export const needsComment = ({ targetId, field }) => targetId === NOT_LISTED_TARGET || field === 'other';
+
 export function canSendReport({ targetId, field, comment = '' }) {
     if (!targetId || !field) return false;
 
-    return targetId !== NOT_LISTED_TARGET || comment.trim() !== '';
+    return !needsComment({ targetId, field }) || comment.trim() !== '';
 }
 
 const APP_VERSION = typeof __APP_VERSION__ === 'undefined' ? 'dev' : __APP_VERSION__;

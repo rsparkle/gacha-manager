@@ -11,6 +11,12 @@ export const DEFAULT_SETTINGS = {
     hardwareAcceleration: false,
     favoriteGame: null,
     scheduleOthers: true,
+    schedulePreviousLivestreams: true,
+    pullsChart: 'patch',
+    pullsMerge: false,
+    shareCardPity: 30,
+    galaxyAnimation: null,
+    seenCodes: {},
 };
 
 export function migrateSettings(stored) {

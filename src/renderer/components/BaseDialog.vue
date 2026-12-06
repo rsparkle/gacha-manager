@@ -18,7 +18,7 @@
 
             <p v-if="error" class="base-dialog-error" role="alert">{{ error }}</p>
 
-            <div class="base-dialog-actions">
+            <div v-if="actions" class="base-dialog-actions">
                 <button type="button" class="base-dialog-btn base-dialog-btn--cancel" @click="close">Cancel</button>
                 <button type="submit" class="base-dialog-btn base-dialog-btn--confirm" :disabled="!canConfirm || busy">
                     {{ busy ? busyText : confirmText }}
@@ -41,6 +41,7 @@ const props = defineProps({
     busyText: { type: String, default: 'Saving…' },
     canConfirm: { type: Boolean, default: true },
     busy: { type: Boolean, default: false },
+    actions: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['close', 'submit', 'opened']);
@@ -104,6 +105,11 @@ const onDialogClick = (event) => {
 
 .base-dialog::backdrop {
     background: var(--overlay);
+}
+
+.base-dialog--center {
+    top: var(--titlebar-h);
+    max-height: calc(100vh - var(--titlebar-h) - 64px);
 }
 
 .base-dialog--corner {

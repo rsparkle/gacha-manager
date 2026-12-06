@@ -1,29 +1,33 @@
 <template>
     <span
-        class="medal"
+        class="avatar"
         :class="`kind-${pull.kind ?? pull.rank ?? 'none'}`"
         :style="{ '--size': `${size}px` }"
-        :title="title"
+        :title="titled ? title : null"
     >
-        <ItemIcon :file="iconFor(pull)" :alt="pull.name">{{ initials }}</ItemIcon>
-        <span v-if="showPity && pull.pity" class="medal-pity" :class="tier">{{ pull.pity }}</span>
+        <ItemIcon :file="game.iconFor(pull)" :alt="pull.name">{{ initials }}</ItemIcon>
+        <span v-if="showPity && pull.pity" class="avatar-pity" :class="tier">{{ pull.pity }}</span>
     </span>
 </template>
 
 <script setup>
 import { computed } from 'vue';
 import ItemIcon from './ItemIcon.vue';
+import { usePullGame } from '../../composables/usePullGame.js';
 import { pityTier } from '../../../shared/pulls/pity.js';
+import { itemInitials } from '../../../shared/pulls/items.js';
 
 const props = defineProps({
     pull: { type: Object, required: true },
-    iconFor: { type: Function, default: () => null },
     size: { type: Number, default: 40 },
     showPity: { type: Boolean, default: false },
     rule: { type: Object, default: null },
+    titled: { type: Boolean, default: true },
 });
 
-const initials = computed(() => String(props.pull.name ?? '?').slice(0, 2));
+const game = usePullGame();
+
+const initials = computed(() => itemInitials(props.pull.name));
 
 const tier = computed(() => (props.rule?.hard ? pityTier(props.pull.pity, props.rule) : null));
 

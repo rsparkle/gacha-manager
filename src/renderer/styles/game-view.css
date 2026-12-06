@@ -65,6 +65,33 @@
     letter-spacing: -0.025em;
 }
 
+.btn-favorite {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted2);
+    cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        color 120ms ease;
+}
+
+.btn-favorite:hover {
+    background: var(--panel-hover);
+    color: var(--text);
+}
+
+.btn-favorite.active {
+    color: var(--accent);
+}
+
 .account-nav {
     display: flex;
     align-items: stretch;
@@ -112,11 +139,166 @@
 
 .account-tab-add {
     padding: 8px 12px;
+    font-family: inherit;
     font-size: 16px;
 }
 
+.account-label-input {
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 11px;
+}
+
+.add-game-wrapper {
+    position: relative;
+    margin: 14px 12px 0;
+}
+
+.add-game {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 10px 10px;
+    border: 1px solid var(--border-hover);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted2);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease,
+        color 120ms ease;
+}
+
+.add-game:hover {
+    background: var(--panel-hover);
+    border-color: var(--accent);
+    color: var(--text);
+}
+
+.add-game-short {
+    display: none;
+}
+
+.game-picker {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 5px);
+    left: 0;
+    z-index: 10;
+    overflow: hidden;
+    border: 1px solid var(--border-hover);
+    border-radius: 8px;
+    background: var(--card-solid);
+    box-shadow: var(--shadow-popover);
+}
+
+.game-picker-item {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.game-picker-item:last-child {
+    border-bottom: 0;
+}
+
+.game-picker-item:hover {
+    background: var(--panel-hover);
+    color: var(--text);
+}
+
+.popover-enter-active,
+.popover-leave-active {
+    transition:
+        opacity 120ms ease,
+        transform 120ms ease;
+}
+
+.popover-enter-from,
+.popover-leave-to {
+    opacity: 0;
+    transform: translateY(3px);
+}
+
+.game-empty {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    color: var(--muted);
+    font-size: 14px;
+    text-align: center;
+}
+
+.game-empty-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+
+.game-empty-inner p {
+    margin: 0;
+}
+
+.game-empty-games {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+
+.game-empty-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 29px;
+    padding: 6px 12px;
+    border: 1px solid var(--border-hover);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--muted2);
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease,
+        color 120ms ease;
+}
+
+.game-empty-icon {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    object-fit: cover;
+}
+
+.game-empty-btn:hover {
+    background: var(--panel-hover);
+    border-color: var(--accent);
+    color: var(--text);
+}
+
+.btn-favorite:focus-visible,
 .account-tab:focus-visible,
-.account-tab-add:focus-visible {
+.account-tab-add:focus-visible,
+.add-game:focus-visible,
+.game-picker-item:focus-visible,
+.game-empty-btn:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
 }
@@ -156,6 +338,16 @@
         text-overflow: ellipsis;
     }
 
+    .btn-favorite {
+        width: 26px;
+        height: 26px;
+    }
+
+    .btn-favorite svg {
+        width: 15px;
+        height: 15px;
+    }
+
     .account-nav {
         padding: 0 8px;
     }
@@ -170,5 +362,46 @@
 
     .account-tab {
         padding: 12px 14px;
+    }
+
+    .add-game-wrapper {
+        flex-shrink: 0;
+        margin: 0 0 0 auto;
+        padding-left: 6px;
+        border-left: 1px solid var(--border);
+    }
+
+    .add-game {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border-radius: 8px;
+        font-family: var(--font-mono);
+        font-size: 18px;
+    }
+
+    .add-game-text {
+        display: none;
+    }
+
+    .add-game-short {
+        display: block;
+    }
+
+    .game-picker {
+        top: calc(100% + 8px);
+        right: 0;
+        bottom: auto;
+        left: auto;
+        width: max-content;
+        min-width: 200px;
+        max-width: calc(100vw - 16px);
+        max-height: 60dvh;
+        overflow-y: auto;
+    }
+
+    .game-picker-item {
+        padding: 13px 14px;
+        font-size: 13px;
     }
 }

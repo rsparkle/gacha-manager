@@ -90,6 +90,10 @@ export function migrateUserData(data) {
         if (!Array.isArray(gameAccounts) || !gameAccounts.every(isValidAccount)) {
             throw new Error(`Invalid accounts for ${gameName}`);
         }
+
+        for (const account of gameAccounts) {
+            if (account.savings !== undefined && !Array.isArray(account.savings)) delete account.savings;
+        }
     }
 
     if (!isValidCustomData(state.custom)) {

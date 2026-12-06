@@ -8,7 +8,7 @@ export function timezoneForUid(servers, uid) {
     return servers?.[serverForUid(servers, uid)]?.utc_offset ?? DEFAULT_TIMEZONE;
 }
 
-export function compareIds(a, b) {
+function compareIds(a, b) {
     const x = BigInt(a);
     const y = BigInt(b);
 
@@ -28,7 +28,9 @@ export function timeFromUnix(ms, timezone = 0) {
 }
 
 export function parseUigfData(adapter, data, preferredUid) {
-    if (!/^v4\.\d+$/.test(data?.info?.version ?? '')) throw new Error('unsupported_file_version');
+    if (!/^v4\.\d+$/.test(data?.info?.version ?? '')) {
+        throw new Error(adapter.source === 'hoyo' ? 'unsupported_uigf_version' : 'unsupported_file');
+    }
 
     const entries = data[adapter.uigfKey] ?? [];
     const entry = entries.find((candidate) => String(candidate.uid) === preferredUid) ?? entries[0];
@@ -51,10 +53,18 @@ export function nameKey(name) {
 
 export const defaultPoolOf = (record) => record.gacha_type;
 
+export const countsAsPull = (adapter, record) => adapter?.isPull?.(record) ?? true;
+
+export const rankTypeOf = (adapter, record) => adapter?.rankOf?.(record) ?? record.rank_type;
+
 function countBy(records, key) {
     const counts = new Map();
 
-    for (const record of records) counts.set(key(record), (counts.get(key(record)) ?? 0) + 1);
+    for (const record of records) {
+        const id = key(record);
+
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
 
     return counts;
 }

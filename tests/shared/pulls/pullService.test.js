@@ -134,20 +134,50 @@ describe('fetchPulls', () => {
             sources,
         });
 
+    const sourceFor = (owner) => ({
+        findLink: vi.fn(async () => ({ url: 'link', owner })),
+        fetchPulls: vi.fn(async () => ({ uid: owner, list: [] })),
+    });
+
     it('passes the stored ids to the source', async () => {
-        const fetchPulls = vi.fn(async () => ({ uid: '1', list: [] }));
-        const fetching = create({ hoyo: { fetchPulls } });
+        const hoyo = sourceFor('1');
+        const fetching = create({ hoyo });
         const onProgress = vi.fn();
 
         fetching.savePulls({ gameName: GAME, entry: { uid: '1', list: [record(1), record(2)] } });
         await fetching.fetchPulls({ gameName: GAME, uid: '1' }, onProgress);
 
-        const [adapter, { uid, knownIds }, progress] = fetchPulls.mock.calls[0];
+        const [adapter, { url, uid, knownIds }, progress] = hoyo.fetchPulls.mock.calls[0];
 
         expect(adapter.uigfKey).toBe('hkrpg');
+        expect(url).toBe('link');
         expect(uid).toBe('1');
         expect([...knownIds]).toEqual(['1', '2']);
         expect(progress).toBe(onProgress);
+    });
+
+    it("stops at the link owner's stored pulls, not the open account's", async () => {
+        const hoyo = sourceFor('2');
+        const fetching = create({ hoyo });
+
+        fetching.savePulls({ gameName: GAME, entry: { uid: '1', list: [record(1)] } });
+        fetching.savePulls({ gameName: GAME, entry: { uid: '2', list: [record(5)] } });
+        await fetching.fetchPulls({ gameName: GAME, uid: '1' });
+
+        const [, { uid, knownIds }] = hoyo.fetchPulls.mock.calls[0];
+
+        expect(uid).toBe('2');
+        expect([...knownIds]).toEqual(['5']);
+    });
+
+    it('reuses the link found by findPullsOwner', async () => {
+        const hoyo = sourceFor('2');
+        const fetching = create({ hoyo });
+
+        expect(await fetching.findPullsOwner({ gameName: GAME, uid: '1' })).toBe('2');
+        await fetching.fetchPulls({ gameName: GAME, uid: '2' });
+
+        expect(hoyo.findLink).toHaveBeenCalledTimes(1);
     });
 
     it('is desktop only without sources', () => {

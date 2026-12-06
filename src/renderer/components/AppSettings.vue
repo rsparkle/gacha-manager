@@ -163,17 +163,63 @@
                         </div>
                     </div>
 
+                    <div
+                        ref="scheduleGamesSection"
+                        class="settings-section"
+                        :class="{ 'settings-section--highlight': highlighted === 'scheduleGames' }"
+                    >
+                        <p class="settings-section-title">Schedule games</p>
+                        <p class="settings-section-desc">Choose which games show up in the schedule</p>
+                        <div class="schedule-games">
+                            <button
+                                v-for="game in scheduleGames"
+                                :key="game.name"
+                                type="button"
+                                class="schedule-game"
+                                :class="{ active: isScheduleGameOn(game.name) }"
+                                :style="{ '--gc': game.color }"
+                                :aria-pressed="isScheduleGameOn(game.name)"
+                                @click="toggleScheduleGame(game.name)"
+                            >
+                                <img
+                                    v-if="scheduleIcons[game.name]"
+                                    :src="scheduleIcons[game.name]"
+                                    alt=""
+                                    class="schedule-game-icon"
+                                />
+                                <span class="schedule-game-name">{{ game.name }}</span>
+                            </button>
+                        </div>
+                        <p class="settings-section-desc schedule-options-desc">Choose what to show in the schedule</p>
+                        <label class="schedule-option">
+                            <span class="toggle">
+                                <input v-model="draft.schedulePreviousLivestreams" type="checkbox" />
+                                <span class="toggle-box">
+                                    <svg class="toggle-check" viewBox="0 0 16 16" width="10" height="10">
+                                        <path
+                                            d="M2 8.5L6 12L14 3"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="2.2"
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                        />
+                                    </svg>
+                                </span>
+                            </span>
+                            Past livestreams
+                        </label>
+                    </div>
+
                     <div class="settings-section">
                         <p class="settings-section-title">Account settings</p>
                         <p class="settings-section-desc">Configure automatic dailies and notifications per account</p>
                         <div class="game-groups">
-                            <div v-for="game in accountsPerGame" :key="game.name" class="game-group">
+                            <div v-for="game in trackedGames" :key="game.name" class="game-group">
                                 <p class="game-group-title">{{ game.displayName ?? game.name }}</p>
                                 <div class="account-grid">
                                     <div v-for="account in game.accounts" :key="account.id" class="account-chip-row">
-                                        <span class="account-chip-label">{{
-                                            account.label || account.uid || 'New Account'
-                                        }}</span>
+                                        <span class="account-chip-label">{{ accountName(account) }}</span>
                                         <span v-if="account.server" class="account-chip-server">{{
                                             account.server
                                         }}</span>
@@ -210,22 +256,62 @@
                                             >
                                                 Tasks
                                             </button>
-                                            <button
-                                                v-if="!game.custom"
-                                                type="button"
-                                                class="text-toggle"
-                                                :class="{
-                                                    active: draft.monthlySubNotifications[game.name]?.includes(
-                                                        account.id,
-                                                    ),
-                                                }"
-                                                title="Notify when the monthly sub is about to run out"
-                                                @click="
-                                                    toggleSetting(draft.monthlySubNotifications, game.name, account.id)
-                                                "
-                                            >
-                                                Monthly Sub
-                                            </button>
+                                            <span v-if="!game.custom" class="sub-slot" :class="{ wide: anySubDays }">
+                                                <span
+                                                    class="sub-pill"
+                                                    :class="{
+                                                        split: hasSubDays(game, account),
+                                                        active: isSubOn(game, account),
+                                                        editing: subEdit.isEditing(subKey(game, account)),
+                                                    }"
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        class="text-toggle"
+                                                        :class="{ active: isSubOn(game, account) }"
+                                                        title="Notify when the monthly sub is about to run out"
+                                                        @click="
+                                                            toggleSetting(
+                                                                draft.monthlySubNotifications,
+                                                                game.name,
+                                                                account.id,
+                                                            )
+                                                        "
+                                                    >
+                                                        Monthly Sub
+                                                    </button>
+                                                    <label
+                                                        v-if="subEdit.isEditing(subKey(game, account))"
+                                                        class="sub-days"
+                                                    >
+                                                        <input
+                                                            :ref="(el) => (subEdit.input = el)"
+                                                            v-model="subEdit.value"
+                                                            class="sub-days-input"
+                                                            type="number"
+                                                            min="0"
+                                                            step="1"
+                                                            inputmode="numeric"
+                                                            aria-label="Monthly sub days left"
+                                                            @keydown.enter.prevent="subEdit.commit()"
+                                                            @keydown.esc.prevent.stop="subEdit.cancel()"
+                                                            @blur="subEdit.finish()"
+                                                        />
+                                                    </label>
+                                                    <button
+                                                        v-else-if="hasSubDays(game, account)"
+                                                        type="button"
+                                                        class="sub-days sub-days-value"
+                                                        :class="{
+                                                            urgent: isMonthlySubUrgent(subDaysOf(game, account)),
+                                                        }"
+                                                        title="Monthly sub days left, click to edit"
+                                                        @click="subEdit.start(subKey(game, account))"
+                                                    >
+                                                        {{ subDaysOf(game, account) }}
+                                                    </button>
+                                                </span>
+                                            </span>
                                         </div>
                                     </div>
                                 </div>
@@ -244,24 +330,164 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import platform from '#platform';
 import { useNotification } from '../composables/useNotification.js';
 import { useSettings } from '../composables/useSettings.js';
 import { useAccounts } from '../composables/useAccounts.js';
 import { useConfirm } from '../composables/useConfirm.js';
+import { useInlineEdit } from '../composables/useInlineEdit.js';
+import { clearIconUrls } from '../lib/iconUrls.js';
+import { OTHERS, OTHERS_COLOR } from '../lib/scheduleProcessor.js';
+import { accountName, slugify } from '../../shared/format.js';
+import { isMonthlySubUrgent } from '../../shared/tasks.js';
 
-const { settings, showSettings, toggleSetting, saveSettings } = useSettings();
+const HIGHLIGHT_MS = 1600;
+
+const { settings, showSettings, settingsFocus, toggleSetting, saveSettings } = useSettings();
 const { createNotification } = useNotification();
-const { accountsPerGame, loadAccounts, exportAccounts, importAccounts } = useAccounts();
+const {
+    accountsPerGame,
+    gameConfig,
+    independentEvents,
+    gamesWithAccounts,
+    loadAccounts,
+    exportAccounts,
+    importAccounts,
+    updateAccount,
+} = useAccounts();
 const { confirm } = useConfirm();
 const desktop = platform.desktop;
 const draft = ref(null);
+const subDrafts = ref({});
+const highlighted = ref(null);
+const scheduleGamesSection = ref(null);
+const scheduleIcons = reactive({});
+let highlightTimeout;
+
+const sections = { scheduleGames: scheduleGamesSection };
+
+const scheduleGames = computed(() => [
+    ...Object.entries(gameConfig.value ?? {}).map(([name, config]) => ({ name, color: config.color })),
+    ...(independentEvents.value.length ? [{ name: OTHERS, color: OTHERS_COLOR }] : []),
+]);
+
+const scheduleSelection = () =>
+    Array.isArray(draft.value.scheduleGames) ? draft.value.scheduleGames : gamesWithAccounts.value;
+
+const isScheduleGameOn = (name) =>
+    name === OTHERS ? draft.value.scheduleOthers !== false : scheduleSelection().includes(name);
+
+const toggleScheduleGame = (name) => {
+    if (name === OTHERS) {
+        draft.value.scheduleOthers = draft.value.scheduleOthers === false;
+        return;
+    }
+
+    const selection = scheduleSelection();
+
+    draft.value.scheduleGames = selection.includes(name)
+        ? selection.filter((game) => game !== name)
+        : [...selection, name];
+};
+
+const subKey = (game, account) => `${game.name}:${account.id}`;
+
+const savedSubDays = (account) => Number(account.monthlySubRemaining ?? 0);
+
+const subDaysOf = (game, account) => subDrafts.value[subKey(game, account)] ?? savedSubDays(account);
+
+const trackedGames = computed(() => accountsPerGame.value.filter((game) => game.accounts.length > 0));
+
+const subAccounts = computed(() =>
+    accountsPerGame.value
+        .filter((game) => !game.custom)
+        .flatMap((game) => game.accounts.map((account) => ({ game, account, key: subKey(game, account) }))),
+);
+
+const subEdit = useInlineEdit({
+    read: (key) => {
+        const { game, account } = subAccounts.value.find((item) => item.key === key);
+
+        return subDaysOf(game, account);
+    },
+    save: (raw, key) => {
+        const days = Number(raw);
+
+        if (!Number.isInteger(days) || days < 0) {
+            createNotification('error', 'Enter a valid number of days', 2000);
+            return false;
+        }
+
+        subDrafts.value[key] = days;
+
+        return true;
+    },
+});
+
+const hasSubDays = (game, account) => subDaysOf(game, account) > 0 || subEdit.isEditing(subKey(game, account));
+
+const isSubOn = (game, account) => draft.value.monthlySubNotifications[game.name]?.includes(account.id);
+
+const anySubDays = computed(() => subAccounts.value.some(({ game, account }) => hasSubDays(game, account)));
+
+const saveSubDays = async () => {
+    const changed = subAccounts.value.filter(
+        ({ account, key }) => key in subDrafts.value && subDrafts.value[key] !== savedSubDays(account),
+    );
+
+    for (const { game, account, key } of changed) {
+        await updateAccount(game.name, account.id, { monthlySubRemaining: subDrafts.value[key] });
+    }
+
+    subDrafts.value = {};
+};
+
+const resetDraft = () => {
+    draft.value = JSON.parse(JSON.stringify(settings.value));
+    subDrafts.value = {};
+    subEdit.cancel();
+};
+
+const loadScheduleIcons = () =>
+    Promise.all(
+        scheduleGames.value
+            .filter((game) => game.name !== OTHERS && !scheduleIcons[game.name])
+            .map(async (game) => {
+                const url = await platform.images.getUrl(`games/${slugify(game.name)}_icon.webp`);
+
+                if (url) scheduleIcons[game.name] = url;
+            }),
+    );
+
+const focusSection = () => {
+    const key = settingsFocus.value;
+    const section = sections[key]?.value;
+
+    settingsFocus.value = null;
+
+    if (!section) return;
+
+    section.scrollIntoView({ block: 'center' });
+    highlighted.value = key;
+    clearTimeout(highlightTimeout);
+    highlightTimeout = setTimeout(() => {
+        highlighted.value = null;
+    }, HIGHLIGHT_MS);
+};
 
 watch(
     showSettings,
-    (open) => {
-        if (open) draft.value = JSON.parse(JSON.stringify(settings.value));
+    async (open) => {
+        if (!open) {
+            highlighted.value = null;
+            return;
+        }
+
+        resetDraft();
+        loadScheduleIcons();
+        await nextTick();
+        focusSection();
     },
     { immediate: true },
 );
@@ -271,6 +497,13 @@ const closeSettings = () => {
 };
 
 const saveChanges = async () => {
+    try {
+        await saveSubDays();
+    } catch (err) {
+        createNotification('error', `Error: ${err.message}`, 2500);
+        return;
+    }
+
     const accelerationChanged = draft.value.hardwareAcceleration !== settings.value.hardwareAcceleration;
     const response = await saveSettings(false, draft.value);
 
@@ -295,6 +528,7 @@ const saveChanges = async () => {
 const deleteCacheAssets = async () => {
     try {
         await desktop.clearImageCache();
+        clearIconUrls();
         createNotification('success', 'Cache deleted!', 1000);
     } catch (err) {
         createNotification('error', `Error: ${err.message}`, 2000);
@@ -319,7 +553,7 @@ const importBackup = async () => {
     try {
         if (!(await importAccounts())) return;
 
-        draft.value = JSON.parse(JSON.stringify(settings.value));
+        resetDraft();
         createNotification('success', 'Accounts imported!', 1500);
     } catch (err) {
         createNotification('error', `Error: ${err.message}`, 2500);
@@ -505,6 +739,108 @@ const importBackup = async () => {
     transform: scale(1);
 }
 
+.settings-section--highlight {
+    margin: 0 -12px;
+    padding-right: 12px;
+    padding-left: 12px;
+    border-radius: 10px;
+    animation: settings-highlight 1600ms ease-out;
+}
+
+@keyframes settings-highlight {
+    0%,
+    40% {
+        background: color-mix(in srgb, var(--accent) 10%, transparent);
+    }
+
+    100% {
+        background: transparent;
+    }
+}
+
+.schedule-games {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: 12px;
+}
+
+.schedule-game {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 5px 12px 5px 6px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    cursor: pointer;
+    opacity: 0.35;
+    filter: grayscale(1);
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease,
+        opacity 120ms ease,
+        filter 120ms ease;
+}
+
+.schedule-game:hover {
+    border-color: var(--gc);
+    opacity: 0.55;
+}
+
+.schedule-game.active {
+    opacity: 1;
+    filter: none;
+}
+
+.schedule-game.active:hover {
+    background: color-mix(in srgb, var(--gc) 12%, var(--panel));
+}
+
+.schedule-game:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.schedule-game-icon {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    object-fit: cover;
+}
+
+.schedule-game-name {
+    color: var(--gc);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.schedule-game:not(:has(.schedule-game-icon)) {
+    padding-left: 12px;
+}
+
+.schedule-options-desc {
+    margin: 8px 0 12px;
+}
+
+.schedule-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 12px;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.schedule-option .toggle input:focus-visible + .toggle-box {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
 .game-groups {
     display: flex;
     flex-direction: column;
@@ -581,6 +917,120 @@ const importBackup = async () => {
 .text-toggle:disabled {
     opacity: 0.45;
     cursor: not-allowed;
+}
+
+.sub-slot {
+    display: flex;
+}
+
+.sub-slot.wide {
+    width: 125px;
+}
+
+.sub-pill {
+    display: inline-flex;
+    align-items: stretch;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    overflow: hidden;
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease;
+}
+
+.sub-pill .text-toggle {
+    white-space: nowrap;
+}
+
+.sub-pill.split {
+    border-color: var(--border-hover);
+}
+
+.sub-pill.split .text-toggle {
+    padding: 2px 8px 2px 9px;
+    border-radius: 0;
+}
+
+.sub-pill.split.active {
+    border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.sub-pill.split .text-toggle.active:not(:hover) {
+    background: transparent;
+}
+
+.sub-pill.split.editing {
+    border-color: var(--accent);
+}
+
+.sub-days {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px 2px 8px;
+    border: 0;
+    border-left: 1px solid var(--border-hover);
+    background: transparent;
+    color: var(--muted2);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.sub-pill.active .sub-days {
+    border-left-color: color-mix(in srgb, var(--accent) 26%, transparent);
+    color: var(--text);
+}
+
+.sub-days-value {
+    cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        color 120ms ease;
+}
+
+.sub-days-value:hover {
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    color: var(--text);
+}
+
+.sub-pill .sub-days-value.urgent {
+    color: var(--urgent);
+    font-weight: 700;
+}
+
+.sub-pill button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.sub-days-input {
+    width: 3ch;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    appearance: textfield;
+}
+
+.sub-days-input::-webkit-inner-spin-button,
+.sub-days-input::-webkit-outer-spin-button {
+    margin: 0;
+    appearance: none;
+}
+
+@media (max-width: 600px) {
+    .account-chip-row {
+        flex-wrap: wrap;
+        row-gap: 4px;
+    }
+
+    .text-toggle {
+        white-space: nowrap;
+    }
 }
 
 .settings-footer {

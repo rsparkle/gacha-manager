@@ -1,26 +1,45 @@
-import { ref } from 'vue';
+import { ref, shallowRef } from 'vue';
 import platform from '#platform';
 import { readPullsFiles } from '../lib/pullsFile.js';
 import { resolveItems } from '../../shared/pulls/items.js';
 
-const pulls = ref(null);
+const pulls = shallowRef(null);
 const importProgress = ref(null);
 
-let loadId = 0;
+const pendingItems = new Map();
 
-async function itemsFor(gameName) {
+let loadId = 0;
+let shown = null;
+
+async function loadItems(gameName) {
     try {
         return await platform.items.get(gameName);
     } catch (err) {
         console.error('Failed to load items:', err);
         return null;
+    } finally {
+        pendingItems.delete(gameName);
     }
+}
+
+function itemsFor(gameName) {
+    if (!pendingItems.has(gameName)) pendingItems.set(gameName, loadItems(gameName));
+
+    return pendingItems.get(gameName);
 }
 
 const withItems = (entry, gameItems) => (entry ? { ...entry, list: resolveItems(entry.list, gameItems) } : entry);
 
+async function getPulls({ gameName, uid }) {
+    const [entry, gameItems] = await Promise.all([platform.pulls.get({ gameName, uid }), itemsFor(gameName)]);
+
+    return withItems(entry, gameItems);
+}
+
 async function loadPulls({ gameName, uid }) {
     const request = ++loadId;
+
+    shown = { gameName, uid };
 
     if (!gameName || !uid) {
         pulls.value = null;
@@ -28,17 +47,21 @@ async function loadPulls({ gameName, uid }) {
     }
 
     try {
-        const [entry, gameItems] = await Promise.all([platform.pulls.get({ gameName, uid }), itemsFor(gameName)]);
+        const entry = await getPulls({ gameName, uid });
 
         if (request !== loadId) return;
 
-        pulls.value = withItems(entry, gameItems);
+        pulls.value = entry;
     } catch (err) {
         if (request !== loadId) return;
 
         console.error('Failed to load pulls:', err);
         pulls.value = null;
     }
+}
+
+async function reloadPulls({ gameName, uid }) {
+    if (shown?.gameName === gameName && shown.uid === uid) await loadPulls(shown);
 }
 
 async function readSource({ source, gameName, uid, files, servers }) {
@@ -54,6 +77,10 @@ async function readSource({ source, gameName, uid, files, servers }) {
         stopListening();
         importProgress.value = null;
     }
+}
+
+function findPullsOwner(query) {
+    return platform.pulls.findOwner(query);
 }
 
 async function fetchPulls(payload) {
@@ -74,7 +101,10 @@ export function usePulls() {
     return {
         pulls,
         importProgress,
+        getPulls,
         loadPulls,
+        reloadPulls,
+        findPullsOwner,
         fetchPulls,
         savePulls,
         exportPulls,

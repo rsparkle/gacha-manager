@@ -28,16 +28,19 @@ export function read(key) {
     }
 }
 
+const storageError = (err) =>
+    new Error(
+        err?.name === 'QuotaExceededError'
+            ? 'Browser storage is full, so the change could not be saved'
+            : 'This browser is blocking site storage, so the change could not be saved',
+        { cause: err },
+    );
+
 export function write(key, value) {
     try {
         localStorage.setItem(key, value);
     } catch (err) {
-        throw new Error(
-            err?.name === 'QuotaExceededError'
-                ? 'Browser storage is full, so the change could not be saved'
-                : 'This browser is blocking site storage, so the change could not be saved',
-            { cause: err },
-        );
+        throw storageError(err);
     }
 }
 
@@ -88,12 +91,73 @@ export function createSettingsStore() {
     };
 }
 
-const PULLS_PREFIX = `${PREFIX}pulls/`;
+const DB_NAME = 'gacha-manager';
+const PULLS_STORE = 'pulls';
+
+const settle = (request) =>
+    new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+
+const commit = (transaction) =>
+    new Promise((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
+    });
+
+function openDatabase() {
+    const request = indexedDB.open(DB_NAME, 1);
+
+    request.onupgradeneeded = () => request.result.createObjectStore(PULLS_STORE);
+
+    return settle(request);
+}
 
 export function createPullsStorage() {
+    const files = new Map();
+    let db = null;
+    let loading = null;
+    let lastWrite = Promise.resolve();
+    let persistRequested = false;
+
+    async function loadAll() {
+        try {
+            db = await openDatabase();
+
+            const store = db.transaction(PULLS_STORE).objectStore(PULLS_STORE);
+            const [keys, values] = await Promise.all([settle(store.getAllKeys()), settle(store.getAll())]);
+
+            keys.forEach((key, index) => files.set(key, values[index]));
+        } catch (err) {
+            loading = null;
+            throw new Error('This browser is blocking site storage, so pulls could not be loaded', { cause: err });
+        }
+    }
+
+    function requestPersistence() {
+        if (persistRequested) return;
+
+        persistRequested = true;
+        navigator.storage?.persist?.().catch(() => {});
+    }
+
     return {
-        read: (name) => readJson(PULLS_PREFIX + name),
-        write: (name, data) => writeJson(PULLS_PREFIX + name, data),
+        load: () => (loading ??= loadAll()),
+        read: (name) => files.get(name) ?? null,
+        write(name, data) {
+            const transaction = db.transaction(PULLS_STORE, 'readwrite');
+
+            transaction.objectStore(PULLS_STORE).put(data, name);
+            files.set(name, data);
+            lastWrite = commit(transaction).catch((err) => {
+                throw storageError(err);
+            });
+            lastWrite.catch(() => {});
+            requestPersistence();
+        },
+        flush: () => lastWrite,
     };
 }
 

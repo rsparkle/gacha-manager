@@ -299,6 +299,15 @@ describe('compileGameClock', () => {
         expect(() => compileGameClock('Test', game)).toThrow('Test: livestream.time is required');
     });
 
+    it('livestream_date with a time does not need livestream.time', () => {
+        const game = makeGame({
+            livestream: { is_predictable: false, time: undefined },
+            next: { livestream_date: '2026-11-20T10:30:00.000Z' },
+        });
+
+        expect(compileGameClock('Test', game).livestreamMinutes).toBeNull();
+    });
+
     it.each([
         ['global_utc_offset missing', { global_utc_offset: undefined }, 'Test: global_utc_offset must be a number'],
         ['global_utc_offset as text', { global_utc_offset: '8' }, 'Test: global_utc_offset must be a number'],

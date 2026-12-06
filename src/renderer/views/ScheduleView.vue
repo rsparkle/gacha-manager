@@ -57,7 +57,7 @@
         </div>
 
         <div ref="filtersPanel" class="schedule-header" :class="{ 'schedule-header--open': filtersOpen }">
-            <div class="schedule-month-nav">
+            <div ref="monthNavEl" class="schedule-month-nav">
                 <button
                     class="nav-btn"
                     type="button"
@@ -84,7 +84,7 @@
                 </button>
             </div>
 
-            <div class="server-select">
+            <div ref="serverSelectEl" class="server-select">
                 <button
                     v-for="server in servers"
                     :key="server"
@@ -97,19 +97,52 @@
                 </button>
             </div>
 
-            <div class="schedule-nav">
-                <button
-                    v-for="game in gameList"
-                    :key="game"
-                    type="button"
-                    class="game-badge"
-                    :style="{ '--gc': gameColor(game) }"
-                    :class="{ 'game-badge--disabled': !selectedGames.includes(game) }"
-                    :aria-pressed="selectedGames.includes(game)"
-                    @click="toggleSelectedGames(game)"
+            <div ref="scheduleNavEl" class="schedule-nav">
+                <div
+                    ref="gameBadgesEl"
+                    class="schedule-nav-games"
+                    :class="{ 'schedule-nav-games--hidden': badgesHidden }"
+                    :aria-hidden="badgesHidden || undefined"
+                    :inert="badgesHidden || undefined"
                 >
-                    <img v-if="gameIcons[game]" :src="gameIcons[game]" :alt="game" class="game-badge-icon" />
-                    <span class="game-badge-name">{{ gameAbbr(game) }}</span>
+                    <button
+                        v-for="game in shownGames"
+                        :key="game"
+                        type="button"
+                        class="game-badge"
+                        :style="{ '--gc': gameColor(game) }"
+                        :class="{ 'game-badge--disabled': !selectedGames.includes(game) }"
+                        :aria-pressed="selectedGames.includes(game)"
+                        @click="toggleSelectedGames(game)"
+                    >
+                        <img v-if="gameIcons[game]" :src="gameIcons[game]" :alt="game" class="game-badge-icon" />
+                        <span class="game-badge-name">{{ gameAbbr(game) }}</span>
+                    </button>
+                </div>
+                <button
+                    v-if="!isMobile"
+                    ref="filterBtnEl"
+                    type="button"
+                    class="game-badge game-badge--filter"
+                    aria-label="Choose schedule games"
+                    title="Choose schedule games"
+                    @click="openGameSettings"
+                >
+                    <svg
+                        class="game-badge-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <line x1="4" y1="7" x2="20" y2="7" />
+                        <line x1="4" y1="17" x2="20" y2="17" />
+                        <circle cx="9" cy="7" r="2.4" fill="var(--panel)" />
+                        <circle cx="15" cy="17" r="2.4" fill="var(--panel)" />
+                    </svg>
                 </button>
             </div>
         </div>
@@ -182,9 +215,10 @@
                                         v-if="day.events.length"
                                         class="events-list"
                                         :class="{ 'events-list--over-art': day.releases.length }"
+                                        :data-day="day.key"
                                     >
                                         <button
-                                            v-for="(event, ei) in day.events"
+                                            v-for="(event, ei) in visibleEvents(day)"
                                             :key="`${event.game}-${event.label}-${event.date.getTime()}-${ei}`"
                                             type="button"
                                             class="event"
@@ -199,6 +233,19 @@
                                         >
                                             <span class="event-dot" />
                                             <span class="event-short-label">{{ event.title }}</span>
+                                        </button>
+                                        <button
+                                            v-if="hiddenCounts[day.key]"
+                                            type="button"
+                                            class="events-more"
+                                            :aria-label="`${hiddenCounts[day.key]} more events`"
+                                            @mouseenter="openMore(day, $event)"
+                                            @mouseleave="scheduleMoreClose"
+                                            @focus="openMore(day, $event)"
+                                            @blur="scheduleMoreClose"
+                                            @click="openMore(day, $event)"
+                                        >
+                                            +{{ hiddenCounts[day.key] }}
                                         </button>
                                     </div>
                                 </div>
@@ -286,6 +333,34 @@
         <Teleport to="body">
             <Transition name="event-tooltip">
                 <div
+                    v-if="morePopover"
+                    class="schedule-more-popover"
+                    :style="morePopoverStyle"
+                    @mouseenter="cancelMoreClose"
+                    @mouseleave="scheduleMoreClose"
+                >
+                    <button
+                        v-for="(event, ei) in morePopover.events"
+                        :key="`${event.game}-${event.label}-${event.date.getTime()}-${ei}`"
+                        type="button"
+                        class="event"
+                        :style="{ '--gc': event.color }"
+                        :class="{ estimated: !event.confirmed }"
+                        :aria-label="`${event.label}, ${formatEventTime(event)}`"
+                        @mouseenter="onEventEnter(event, $event)"
+                        @mouseleave="onEventLeave"
+                        @focus="onEventEnter(event, $event)"
+                        @blur="onEventLeave"
+                        @click="togglePinnedEvent(event, $event)"
+                    >
+                        <span class="event-dot" />
+                        <span class="event-short-label">{{ event.title }}</span>
+                    </button>
+                </div>
+            </Transition>
+
+            <Transition name="event-tooltip">
+                <div
                     v-if="activeEvent"
                     class="schedule-event-tooltip"
                     :class="{
@@ -357,7 +432,7 @@
 
 <script setup>
 import '../styles/schedule.css';
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import platform from '#platform';
 import { OTHERS, OTHERS_COLOR, createScheduleProcessor } from '../lib/scheduleProcessor.js';
 import { useSettings } from '../composables/useSettings.js';
@@ -369,7 +444,7 @@ import { themeAsset } from '../themes.js';
 import ReportFlag from '../components/ReportFlag.vue';
 import { useIsMobile } from '../composables/useIsMobile.js';
 
-const { settings, saveSettings } = useSettings();
+const { settings, saveSettings, openSettings } = useSettings();
 const { gameConfig, independentEvents, gamesWithAccounts } = useAccounts();
 const { isMobile } = useIsMobile();
 const GAME_CONFIG = computed(() => gameConfig.value ?? {});
@@ -393,7 +468,12 @@ const servers = SCHEDULE_SERVERS;
 const selectedServer = ref(settings.value?.server ?? 'America');
 
 const scheduleData = ref({});
-const selectedGames = ref([]);
+const selectedGames = computed(() => [
+    ...(Array.isArray(settings.value.scheduleGames) ? settings.value.scheduleGames : gamesWithAccounts.value),
+    ...(settings.value.scheduleOthers === false ? [] : [OTHERS]),
+]);
+const keptGames = reactive(new Set());
+let headerToggled = null;
 const gameIcons = reactive({});
 const imageUrls = reactive({});
 const missingImages = reactive({});
@@ -405,7 +485,19 @@ const tooltipPosition = ref({ left: 0, top: 0, placement: 'above' });
 const filtersOpen = ref(false);
 const filtersPanel = ref(null);
 const filtersOrb = ref(null);
+const monthNavEl = ref(null);
+const serverSelectEl = ref(null);
+const scheduleNavEl = ref(null);
+const gameBadgesEl = ref(null);
+const filterBtnEl = ref(null);
+const badgesHidden = ref(false);
+let headerObserver;
 const weeksEl = ref(null);
+let weeksObserver;
+const hiddenCounts = reactive({});
+const morePopover = ref(null);
+let moreCloseTimer = 0;
+let fitRun = 0;
 const selectedDayKey = ref(null);
 let swipeStart = null;
 let dismissedAt = 0;
@@ -432,6 +524,39 @@ const isCurrentMonth = computed(
     () => currentYear.value === now.value.getFullYear() && currentMonth.value === now.value.getMonth(),
 );
 const gameList = computed(() => Object.keys(scheduleData.value));
+const shownGames = computed(() => gameList.value.filter((game) => keptGames.has(game)));
+
+const widthOf = (element) => element?.offsetWidth ?? 0;
+
+const gapOf = (element) => (element ? parseFloat(getComputedStyle(element).columnGap) || 0 : 0);
+
+const fitBadges = () => {
+    const header = filtersPanel.value;
+
+    if (!header || isMobile.value) {
+        badgesHidden.value = false;
+        return;
+    }
+
+    const style = getComputedStyle(header);
+    const available =
+        header.clientWidth -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight) -
+        widthOf(monthNavEl.value) -
+        widthOf(serverSelectEl.value) -
+        gapOf(header) * 2 -
+        widthOf(filterBtnEl.value) -
+        gapOf(scheduleNavEl.value);
+
+    badgesHidden.value = widthOf(gameBadgesEl.value) > available;
+};
+
+const openGameSettings = () => {
+    filtersOpen.value = false;
+    hideEventTooltip();
+    openSettings('scheduleGames');
+};
 
 const minDate = computed(() => {
     const starts = Object.values(GAME_CONFIG.value).map(earliestPatchStart).filter(Boolean).sort();
@@ -580,12 +705,13 @@ const isToday = (date) => {
 const toggleSelectedGames = (game) => {
     hideEventTooltip();
 
-    const index = selectedGames.value.indexOf(game);
-    if (index > -1) selectedGames.value.splice(index, 1);
-    else selectedGames.value.push(game);
+    const selected = selectedGames.value.includes(game)
+        ? selectedGames.value.filter((name) => name !== game)
+        : [...selectedGames.value, game];
 
-    settings.value.scheduleGames = selectedGames.value.filter((name) => name !== OTHERS);
-    settings.value.scheduleOthers = selectedGames.value.includes(OTHERS);
+    headerToggled = game;
+    settings.value.scheduleGames = selected.filter((name) => name !== OTHERS);
+    settings.value.scheduleOthers = selected.includes(OTHERS);
     saveSettings(true);
 };
 
@@ -637,6 +763,97 @@ const weeks = computed(() => {
 
     return result;
 });
+
+const visibleEvents = (day) => day.events.slice(0, day.events.length - (hiddenCounts[day.key] ?? 0));
+
+const isClipped = (list) => {
+    const first = list.firstElementChild;
+
+    return Boolean(first) && first.getBoundingClientRect().top < list.getBoundingClientRect().top - 0.5;
+};
+
+const fittingCount = (list) => {
+    const listTop = Math.round(list.getBoundingClientRect().top);
+    const tops = [...list.children].map((pill) => Math.round(pill.getBoundingClientRect().top));
+    const lines = [...new Set(tops)].sort((a, b) => a - b);
+    const shownLines = lines.filter((top) => top >= listTop).length;
+
+    if (!shownLines) return 0;
+
+    return tops.filter((top) => top <= lines[shownLines - 1]).length;
+};
+
+const fitEvents = async () => {
+    const run = ++fitRun;
+
+    closeMore();
+    for (const key of Object.keys(hiddenCounts)) delete hiddenCounts[key];
+
+    if (isMobile.value) return;
+
+    await nextTick();
+    if (run !== fitRun || !weeksEl.value) return;
+
+    let pending = [...weeksEl.value.querySelectorAll('.events-list')].filter(isClipped).map((list) => {
+        const key = list.dataset.day;
+        const total = list.children.length;
+
+        hiddenCounts[key] = total - fittingCount(list);
+
+        return { list, key, total };
+    });
+
+    while (pending.length) {
+        await nextTick();
+        if (run !== fitRun) return;
+
+        pending = pending.filter(({ list, key, total }) => {
+            if (!list.isConnected || !isClipped(list) || hiddenCounts[key] >= total) return false;
+
+            hiddenCounts[key]++;
+            return true;
+        });
+    }
+};
+
+const MORE_POPOVER_WIDTH = 200;
+
+const morePopoverStyle = computed(() => {
+    const popover = morePopover.value;
+
+    if (!popover) return {};
+
+    return {
+        left: `${popover.left}px`,
+        top: `${popover.top}px`,
+        transform: popover.below ? 'translate(-50%, 6px)' : 'translate(-50%, calc(-100% - 6px))',
+    };
+});
+
+const cancelMoreClose = () => window.clearTimeout(moreCloseTimer);
+
+const closeMore = () => {
+    cancelMoreClose();
+    morePopover.value = null;
+};
+
+const scheduleMoreClose = () => {
+    cancelMoreClose();
+    moreCloseTimer = window.setTimeout(closeMore, 150);
+};
+
+const openMore = (day, domEvent) => {
+    cancelMoreClose();
+
+    const rect = domEvent.currentTarget.getBoundingClientRect();
+    const events = day.events.slice(visibleEvents(day).length);
+    const half = MORE_POPOVER_WIDTH / 2;
+    const left = Math.min(Math.max(rect.left + rect.width / 2, half + 12), window.innerWidth - half - 12);
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const below = spaceBelow >= events.length * 29 + 24 || spaceBelow > rect.top;
+
+    morePopover.value = { events, left, top: below ? rect.bottom : rect.top, below };
+};
 
 const nextMonth = () => {
     if (!canGoNext.value) return false;
@@ -847,6 +1064,8 @@ const onPinnedPointerDown = (domEvent) => {
         dismissedAt = Date.now();
     }
 
+    if (morePopover.value && !domEvent.target.closest?.('.schedule-more-popover, .events-more')) closeMore();
+
     if (!pinned.value) return;
     if (domEvent.target.closest?.('.schedule-event-tooltip, .event, .day-agenda-event')) return;
 
@@ -858,6 +1077,7 @@ const onPinnedKeydown = (domEvent) => {
     if (domEvent.key !== 'Escape') return;
 
     filtersOpen.value = false;
+    closeMore();
     if (pinned.value) hideEventTooltip();
 };
 
@@ -875,7 +1095,9 @@ const loadSchedule = () => {
     hideEventTooltip();
 
     try {
-        scheduleData.value = computeScheduleData(selectedServer.value);
+        scheduleData.value = computeScheduleData(selectedServer.value, {
+            previousLivestreams: settings.value.schedulePreviousLivestreams !== false,
+        });
         scheduleBuiltAt = Date.now();
     } catch (err) {
         console.error('Failed to build schedule:', err);
@@ -896,16 +1118,40 @@ watch(
     { immediate: true },
 );
 
+watch(() => settings.value.schedulePreviousLivestreams, loadSchedule);
+
 watch(visibleImageFiles, () => loadEventImages(), { immediate: true });
+
+watch(
+    selectedGames,
+    (games, previous = []) => {
+        if (!('scheduleOthers' in settings.value)) return;
+
+        games.forEach((game) => keptGames.add(game));
+        previous
+            .filter((game) => !games.includes(game) && game !== headerToggled)
+            .forEach((game) => keptGames.delete(game));
+        headerToggled = null;
+    },
+    { immediate: true },
+);
 
 watch([currentYear, currentMonth], () => {
     selectedDayKey.value = null;
 });
 
-watch(isMobile, (mobile) => {
-    if (!mobile) filtersOpen.value = false;
-    hideEventTooltip();
-});
+watch(
+    isMobile,
+    (mobile) => {
+        if (!mobile) filtersOpen.value = false;
+        hideEventTooltip();
+        fitBadges();
+        fitEvents();
+    },
+    { flush: 'post' },
+);
+
+watch(weeks, () => fitEvents(), { flush: 'post' });
 
 watch(selectedServer, (server) => {
     settings.value.server = server;
@@ -929,17 +1175,21 @@ onMounted(() => {
         loadEventImages();
     }, 30_000);
 
-    const saved = settings.value.scheduleGames;
+    headerObserver = new ResizeObserver(fitBadges);
+    [filtersPanel.value, gameBadgesEl.value, serverSelectEl.value].filter(Boolean).forEach((element) => {
+        headerObserver.observe(element);
+    });
 
-    selectedGames.value = [
-        ...(Array.isArray(saved) ? saved : gamesWithAccounts.value),
-        ...(settings.value.scheduleOthers === false ? [] : [OTHERS]),
-    ];
+    weeksObserver = new ResizeObserver(() => fitEvents());
+    if (weeksEl.value) weeksObserver.observe(weeksEl.value);
 });
 
 onBeforeUnmount(() => {
     document.removeEventListener('pointerdown', onPinnedPointerDown);
     document.removeEventListener('keydown', onPinnedKeydown);
     if (clockTimer) window.clearInterval(clockTimer);
+    cancelMoreClose();
+    headerObserver?.disconnect();
+    weeksObserver?.disconnect();
 });
 </script>

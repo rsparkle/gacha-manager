@@ -18,7 +18,34 @@ import {
 import { getLiveVersion } from '../liveVersion.js';
 import { DAY, MINUTE } from '../serverTime.js';
 
-const EDITABLE_ACCOUNT_FIELDS = ['server', 'uid', 'label', 'monthlySubRemaining'];
+const EDITABLE_ACCOUNT_FIELDS = ['server', 'uid', 'label', 'monthlySubRemaining', 'savings'];
+const SAVINGS_MAX = 500;
+
+function sanitizeAmounts(values) {
+    const amounts = {};
+
+    for (const [key, value] of Object.entries(values ?? {})) {
+        const amount = Number(value);
+
+        if (!Number.isInteger(amount) || amount < 0) throw new Error('Invalid amount');
+
+        amounts[key] = amount;
+    }
+
+    return amounts;
+}
+
+function sanitizeSavings(log) {
+    if (!Array.isArray(log) || log.length > SAVINGS_MAX) throw new Error('Invalid savings');
+
+    return log.map((row) => {
+        if (typeof row?.patch !== 'string' || row.patch === '' || row.patch.length > 32) {
+            throw new Error('Invalid savings patch');
+        }
+
+        return { patch: row.patch, amounts: sanitizeAmounts(row.amounts) };
+    });
+}
 const PER_ACCOUNT_SETTINGS = ['automaticDailies', 'deadlineNotifications', 'monthlySubNotifications'];
 
 function withoutKey(object, key) {
@@ -239,6 +266,14 @@ export function createAccountService({ storage, settings }) {
             if (!/^\d*$/.test(sanitized.uid)) {
                 throw new Error('UID can only contain digits');
             }
+
+            const taken = gameAccounts.some(
+                (account) => account.id !== accountId && sanitized.uid !== '' && account.uid === sanitized.uid,
+            );
+
+            if (taken) {
+                throw new Error('Another account in this game already uses this UID');
+            }
         }
 
         const serverValid = isCustomKey(gameName)
@@ -260,6 +295,7 @@ export function createAccountService({ storage, settings }) {
             sanitized.lastMonthlySubEditedDay = new Date().toISOString();
         }
 
+        if (sanitized.savings !== undefined) sanitized.savings = sanitizeSavings(sanitized.savings);
         save({
             ...accounts,
             [gameName]: gameAccounts.map((account) =>

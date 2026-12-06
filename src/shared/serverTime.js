@@ -32,6 +32,8 @@ export function parseClock(text, label) {
     return minutes;
 }
 
+export const isDateOnly = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
 export function toDateKey(value) {
     return new Date(value).toISOString().slice(0, 10);
 }
@@ -151,7 +153,7 @@ export function compileGameClock(name, game) {
         : parseClock(game.trailer_time, `${name} trailer_time`);
 
     const needsLivestream = Boolean(
-        game.livestream.is_predictable || (game.patches ?? []).some((patch) => patch?.livestream_date),
+        game.livestream.is_predictable || (game.patches ?? []).some((patch) => isDateOnly(patch?.livestream_date)),
     );
     const livestreamMinutes = game.livestream.time ? parseClock(game.livestream.time, `${name} livestream.time`) : null;
 

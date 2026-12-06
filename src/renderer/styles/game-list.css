@@ -84,6 +84,35 @@
     overflow-y: auto;
 }
 
+.game-list-header {
+    flex-shrink: 0;
+    margin: 0 10px 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+}
+
+.game-list-header .game-item {
+    margin: 3px 0;
+}
+
+@media (max-width: 640px) {
+    .game-list-header {
+        margin: 0;
+        padding: 0 6px 0 0;
+        border-bottom: 0;
+        border-right: 1px solid var(--border);
+    }
+
+    .game-list-header .game-item {
+        margin: 0;
+        padding: 5px 8px;
+    }
+
+    .game-list-header .game-name {
+        display: block;
+    }
+}
+
 .game-item {
     display: grid;
     position: relative;

@@ -2,7 +2,7 @@ import { computed, ref } from 'vue';
 import { useSettings } from './useSettings.js';
 
 export function useGameSelection(games) {
-    const { settings } = useSettings();
+    const { settings, saveSettings } = useSettings();
 
     const selectedGameName = ref(null);
     const selectedAccountId = ref(null);
@@ -27,5 +27,23 @@ export function useGameSelection(games) {
         selectedAccountId.value = game.accounts[0]?.id ?? null;
     };
 
-    return { selectedGameName, selectedAccountId, selectedGame, selectedAccount, selectGame };
+    const isFavorite = computed(
+        () => Boolean(selectedGame.value) && settings.value.favoriteGame === selectedGame.value.name,
+    );
+
+    const toggleFavorite = () => {
+        selectedGameName.value = selectedGame.value.name;
+        settings.value.favoriteGame = isFavorite.value ? null : selectedGame.value.name;
+        saveSettings(true);
+    };
+
+    return {
+        selectedGameName,
+        selectedAccountId,
+        selectedGame,
+        selectedAccount,
+        selectGame,
+        isFavorite,
+        toggleFavorite,
+    };
 }

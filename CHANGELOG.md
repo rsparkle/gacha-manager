@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.0.0] - 2026-12-06
+### Added
+- Pulls page
+- Recent Codes shows a dot when there are new codes
+- Recent Codes is now server-aware: codes that only work on some servers show which ones, and are greyed out if no existing account is on them
+- Choose which games show up in the schedule from Settings
+- Choose whether the schedule shows past livestreams from Settings
+- After deleting every account, Tasks shows the games to pick from instead of an empty page
+### Changed
+- The schedule header only lists the chosen games.
+- Recent Codes lists the tracked games first
+- Leaving a UID, label or custom game name field empty now cancels the edit instead of showing an error
+### Fixed
+- Clearing the monthly sub field no longer sets it to 0 days
+- Schedule events no longer get cut in half in short windows. Days with too many show a "+N" that lists the rest on hover
+- Schedule event names that don't fit end in "…" instead of being cut off
+- Game and character images already downloaded now update when they're replaced with a new version (desktop-only)
+- Schedule days with pictures now show the hover and today outlines
+- Recent Codes no longer moves up and down when switching games
+- Account settings no longer lists games you have no accounts for
+
+## [1.3.6] - 2026-11-14
+### Fixed
+- Two accounts of the same game can no longer share a UID when you edit it
+- The schedule no longer shows trailers and drip marketing from past versions
+
 ## [1.3.5] - 2026-11-04
 ### Fixed
 - "Starts in" no longer stretches wider than the other countdowns in the task list

@@ -66,4 +66,6 @@ export function customGameAbbr(name) {
     return abbr.slice(0, 3).toUpperCase();
 }
 
+export const accountName = (account) => account?.label || account?.uid || 'New Account';
+
 export const gameLabel = (game) => game.displayName ?? game.name;

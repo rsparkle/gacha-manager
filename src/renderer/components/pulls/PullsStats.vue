@@ -1,129 +1,192 @@
 <template>
     <div class="pulls-stats">
-        <section v-if="pulls.length" class="stat-strip">
-            <div v-for="stat in summary" :key="stat.label" class="stat">
-                <strong class="stat-value" :class="stat.tone">{{ stat.value }}</strong>
-                <span class="stat-label">{{ stat.label }}</span>
-            </div>
-        </section>
-        <p v-else class="pulls-content-empty">No pulls on the selected banners yet.</p>
+        <p v-if="!pulls.length" class="pulls-content-empty">No pulls on the selected banners yet</p>
 
         <section class="dash-section">
-            <header class="dash-head">
-                <h3 class="dash-title">Badges</h3>
+            <header class="dash-head badge-head">
+                <BadgeGrid :badges="badges" />
+                <span class="badge-help">
+                    <BadgeGuide :groups="guide" />
+                </span>
             </header>
-            <BadgeGrid :badges="badges" />
         </section>
 
         <template v-if="pulls.length">
-            <section v-if="tops.length" class="dash-section">
+            <section class="dash-section">
                 <header class="dash-head">
-                    <h3 class="dash-title">{{ topName }}</h3>
+                    <h3 class="dash-title">{{ game.topName }}</h3>
+                    <button
+                        v-if="hasLosses"
+                        type="button"
+                        class="chart-tab top-merge"
+                        :class="{ active: merged }"
+                        :aria-pressed="merged"
+                        :title="`Group each loss with the ${game.topName} that ended it`"
+                        @click="toggleMerge"
+                    >
+                        Merge
+                    </button>
+                    <DashStats :stats="summary" />
                     <ul v-if="hasKinds" class="kind-legend">
-                        <li v-for="kind in KINDS" :key="kind.id" :class="`kind-${kind.id}`">{{ kind.label }}</li>
+                        <li v-for="kind in legend" :key="kind.id" :class="`kind-${kind.id}`">{{ kind.label }}</li>
                     </ul>
                 </header>
-                <ul class="top-list">
+                <ul v-if="tops.length" ref="topList" class="top-list">
                     <li
-                        v-for="pull in newestTops"
-                        :key="pull.id"
+                        v-for="item in shownTops"
+                        :key="item.pull.id"
                         class="top-item"
-                        :class="{ lit: chartHovered !== null && pull.period === chartHovered }"
-                        @mouseenter="hovered = pull.period"
-                        @mouseleave="hovered = null"
-                        @click="emit('open-period', pull.period)"
+                        :class="{ lit: isLit(item) }"
+                        :title="item.title"
+                        @mouseenter="hoverTop(item.pull)"
+                        @mouseleave="hoverTop(null)"
+                        @click="emit('open-pull', item.pull.id)"
                     >
-                        <PullMedal
-                            :pull="pull"
-                            :icon-for="iconFor"
-                            :size="57"
-                            show-pity
-                            :rule="rules.get(pull.bannerId)"
-                        />
-                        <span class="top-item-name">{{ pull.name }}</span>
+                        <span class="top-avatar">
+                            <PullAvatar
+                                class="top-main"
+                                :pull="item.display"
+                                :size="64"
+                                show-pity
+                                :rule="rules.get(item.pull.bannerId)"
+                                :titled="!item.title"
+                            />
+                            <PullAvatar
+                                v-for="(loss, lossIndex) in item.losses"
+                                :key="loss.id"
+                                class="top-loss"
+                                :pull="loss"
+                                :size="26"
+                                :titled="false"
+                                :style="{ '--loss-index': lossIndex }"
+                            />
+                        </span>
+                        <span class="top-item-name">{{ item.pull.name }}</span>
                     </li>
                 </ul>
+                <button
+                    v-if="newestTops.length > topLimit"
+                    class="pulls-btn top-list-more"
+                    @click="topsExpanded = !topsExpanded"
+                >
+                    {{ topsExpanded ? 'Show less' : `Show ${newestTops.length - topLimit} more` }}
+                </button>
             </section>
 
-            <section v-if="hasChart" class="dash-section">
+            <section v-if="chartTab" class="dash-section">
                 <header class="dash-head">
-                    <h3 class="dash-title">Pulls per {{ periods.kind }}</h3>
-                    <div class="dash-actions">
-                        <button class="pulls-btn" @click="chart?.replay()">Replay</button>
+                    <ChartTabs
+                        v-if="chartTabs.length > 1"
+                        :tabs="chartTabs"
+                        :active="chartTab.id"
+                        @select="selectChart"
+                    />
+                    <h3 v-else class="dash-title">{{ chartTab.label }}</h3>
+
+                    <div v-if="chartTab.id === 'trail' || chartTab.id === 'histogram'" class="dash-actions">
+                        <DashStats v-if="chartTab.id === 'histogram' && softStats" :stats="softStats" />
+                        <BannerSelect v-model="trailBannerId" :banners="trailOptions" />
+                    </div>
+                    <div v-else-if="chartTab.id === 'luck'" class="dash-actions">
+                        <DashStats :stats="luckStats" />
+                        <LuckGuide :banners="banners" />
                     </div>
                 </header>
-                <PatchChart
-                    ref="chart"
-                    :series="series"
-                    :highlight="hovered"
-                    :icon-for="iconFor"
-                    @hover="onChartHover"
-                    @select="emit('open-period', $event)"
-                />
+
+                <KeepAlive include="PullPlanner">
+                    <PatchChart
+                        v-if="chartTab.id === 'patch'"
+                        :series="series"
+                        :highlight="periodHighlight"
+                        @hover="hoveredPeriod = $event"
+                        @select="emit('open-period', $event)"
+                    />
+                    <PityTrail
+                        v-else-if="chartTab.id === 'trail'"
+                        :key="trailBanner.id"
+                        :pulls="trailPulls"
+                        :rule="trailBanner.rule"
+                        :highlight="hoveredPull"
+                        @hover="hoveredPull = $event"
+                    />
+                    <PityHistogram
+                        v-else-if="chartTab.id === 'histogram'"
+                        :histogram="histogram"
+                        :highlight="hoveredPull"
+                        @hover="hoveredPull = $event"
+                    />
+                    <LuckLine
+                        v-else-if="chartTab.id === 'luck'"
+                        :points="luck"
+                        :highlight="hoveredPull"
+                        @hover="hoveredPull = $event"
+                    />
+                    <PullSavings v-else-if="chartTab.id === 'savings'" :account="account" />
+                    <PullPlanner
+                        v-else
+                        :banners="plannerBanners"
+                        :active-banners="activePlannerBanners"
+                        :account="account"
+                    />
+                </KeepAlive>
             </section>
 
-            <section v-if="trailBanner" class="dash-section">
-                <header class="dash-head">
-                    <h3 class="dash-title">Pity trail</h3>
-                    <div class="dash-actions">
-                        <select v-if="trailOptions.length > 1" v-model="trailBannerId" class="pulls-select">
-                            <option v-for="option in trailOptions" :key="option.id" :value="option.id">
-                                {{ option.label }}
-                            </option>
-                        </select>
-                        <span v-else class="dash-sub">{{ trailBanner.label }}</span>
-                    </div>
-                </header>
-                <PityTrail :pulls="trailPulls" :rule="trailBanner.rule" :icon-for="iconFor" />
-            </section>
-
-            <section v-if="luck.length > 1" class="dash-section">
-                <header class="dash-head">
-                    <h3 class="dash-title">Luck line</h3>
-                    <div class="dash-actions luck-summary" :class="luckNow >= 0 ? 'is-ahead' : 'is-behind'">
-                        <strong
-                            >{{ Math.abs(Math.round(luckNow)) }} pulls
-                            {{ luckNow >= 0 ? 'ahead of' : 'behind' }}</strong
-                        >
-                        average luck
-                    </div>
-                </header>
-                <LuckLine :points="luck" :icon-for="iconFor" />
-            </section>
-
-            <div v-if="hasCoin || most.length" class="dash-columns">
-                <section v-if="hasCoin" class="dash-section">
+            <div v-if="hasCoin || most.length || cosmetics.length" class="dash-columns">
+                <section v-if="hasCoin" ref="coinSection" class="dash-section">
                     <header class="dash-head">
                         <h3 class="dash-title">50:50 record</h3>
-                        <strong v-if="coin.rate !== null" class="dash-actions coin-rate">
-                            {{ (coin.rate * 100).toFixed(1) }}%
-                        </strong>
                     </header>
-                    <ul class="coin-flips">
-                        <li
-                            v-for="(won, i) in coin.flips"
-                            :key="i"
-                            class="coin-flip"
-                            :class="{ won }"
-                            :title="won ? 'Won' : 'Lost'"
-                        />
+                    <div class="coin-record" :style="{ width: coinWidth }">
+                        <ul class="coin-flips">
+                            <li
+                                v-for="(won, i) in coin.flips"
+                                :key="i"
+                                class="coin-flip"
+                                :class="{ won }"
+                                :title="won ? 'Won' : 'Lost'"
+                            />
+                        </ul>
+                        <p class="coin-totals">
+                            <strong v-if="coin.rate !== null" class="coin-rate">
+                                {{ (coin.rate * 100).toFixed(1) }}%
+                            </strong>
+                            <span class="coin-counts">
+                                <span
+                                    ><strong>{{ coin.won }}</strong> won</span
+                                >
+                                <span
+                                    ><strong>{{ coin.lost }}</strong> lost</span
+                                >
+                            </span>
+                        </p>
+                    </div>
+                </section>
+
+                <section v-if="cosmetics.length" class="dash-section">
+                    <header class="dash-head">
+                        <h3 class="dash-title">Cosmetics</h3>
+                    </header>
+                    <ul class="most-list">
+                        <li v-for="owner in cosmetics" :key="owner.id" class="most-item cosmetic-item">
+                            <span class="most-name">{{ owner.name }}</span>
+                            <span class="cosmetic-slots">
+                                <span
+                                    v-for="slot in owner.slots"
+                                    :key="slot.id"
+                                    class="cosmetic-slot"
+                                    :class="{ owned: slot.count > 0 }"
+                                    :title="slot.names.join(', ') || `No ${slot.label.toLowerCase()} yet`"
+                                >
+                                    {{ slot.label }}<template v-if="slot.count > 1"> x{{ slot.count }}</template>
+                                </span>
+                            </span>
+                        </li>
                     </ul>
-                    <p class="coin-totals">
-                        <span
-                            ><strong>{{ coin.won }}</strong> won</span
-                        >
-                        <span
-                            ><strong>{{ coin.lost }}</strong> lost</span
-                        >
-                        <span
-                            ><strong>{{ coin.guaranteed }}</strong> guaranteed</span
-                        >
-                    </p>
                 </section>
 
                 <section v-if="most.length" class="dash-section">
                     <header class="dash-head">
-                        <h3 class="dash-title">Most pulled {{ midName }}</h3>
+                        <h3 class="dash-title">Most pulled {{ game.midName }}</h3>
                         <span class="dash-actions dash-sub">copies</span>
                     </header>
                     <ul class="most-list">
@@ -138,51 +201,43 @@
                 </section>
             </div>
         </template>
-
-        <section v-if="oddsRows.length" class="dash-section">
-            <header class="dash-head">
-                <h3 class="dash-title">Next-pull odds</h3>
-            </header>
-            <table class="odds-table">
-                <thead>
-                    <tr>
-                        <th>Banner</th>
-                        <th>Pity</th>
-                        <th>Next ten-pull</th>
-                        <th>Soft pity in</th>
-                        <th>Before soft pity</th>
-                        <th>Worst case</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="row in oddsRows" :key="row.banner.id">
-                        <td>
-                            {{ row.banner.label }}
-                            <span v-if="row.banner.guaranteed" class="odds-guaranteed">Guaranteed</span>
-                        </td>
-                        <td>{{ row.banner.current }} / {{ row.banner.rule.hard }}</td>
-                        <td class="is-gold">{{ formatChance(row.odds.nextTen) }}</td>
-                        <td>{{ softPityText(row.odds) }}</td>
-                        <td class="is-gold">{{ formatChance(row.odds.beforeSoft) }}</td>
-                        <td>{{ worstText(row.odds) }}</td>
-                    </tr>
-                </tbody>
-            </table>
-        </section>
     </div>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue';
 import BadgeGrid from './BadgeGrid.vue';
-import PullMedal from './PullMedal.vue';
+import BadgeGuide from './BadgeGuide.vue';
+import BannerSelect from './BannerSelect.vue';
+import ChartTabs from './ChartTabs.vue';
+import DashStats from './DashStats.vue';
+import PullAvatar from './PullAvatar.vue';
 import PatchChart from './PatchChart.vue';
 import PityTrail from './PityTrail.vue';
+import PityHistogram from './PityHistogram.vue';
 import LuckLine from './LuckLine.vue';
-import { coinRecord, luckSeries, mostPulled, periodSeries } from '../../../shared/pulls/insights.js';
-import { earnBadges } from '../../../shared/pulls/badges.js';
-import { bannerOdds, formatChance, softPityText, worstCaseText } from '../../../shared/pulls/odds.js';
-import { averagePity } from '../../../shared/pulls/pity.js';
+import LuckGuide from './LuckGuide.vue';
+import PullPlanner from './PullPlanner.vue';
+import PullSavings from './PullSavings.vue';
+import {
+    coinRecord,
+    mergeLosses,
+    cosmeticCollection,
+    luckSeries,
+    mostPulled,
+    periodSeries,
+    pityHistogram,
+    pullSummary,
+    rulesOf,
+    topsOf,
+} from '../../../shared/pulls/insights.js';
+import { SUMMARY_ROWS, chartTabsFor, formatPercent, luckPhrase } from '../../../shared/pulls/format.js';
+import { badgeGuide, earnBadges } from '../../../shared/pulls/badges.js';
+import { isLimited } from '../../../shared/pulls/banners.js';
+import { useSettings } from '../../composables/useSettings.js';
+import { useElementWidth } from '../../composables/useElementWidth.js';
+import { usePicked } from '../../composables/usePicked.js';
+import { usePullGame } from '../../composables/usePullGame.js';
 
 const props = defineProps({
     pulls: { type: Array, required: true },
@@ -190,79 +245,175 @@ const props = defineProps({
     banners: { type: Array, required: true },
     activeBanners: { type: Array, required: true },
     periods: { type: Object, required: true },
-    iconFor: { type: Function, default: () => null },
-    perPull: { type: Number, default: null },
-    currency: { type: String, default: '' },
-    topName: { type: String, default: '5★' },
-    midName: { type: String, default: '4★' },
+    account: { type: Object, required: true },
 });
 
-const emit = defineEmits(['open-period']);
+const emit = defineEmits(['open-period', 'open-pull']);
+
+const { settings, saveSettings } = useSettings();
+const game = usePullGame();
 
 const KINDS = [
     { id: 'won', label: 'Won' },
     { id: 'lost', label: 'Lost' },
     { id: 'guaranteed', label: 'Guaranteed' },
+    { id: 'featured', label: 'No 50:50' },
     { id: 'other', label: 'Other banners' },
 ];
 
-const chart = ref(null);
-const hovered = ref(null);
-const chartHovered = ref(null);
+const hoveredPull = ref(null);
+const hoveredPeriod = ref(null);
 
-const onChartHover = (index) => {
-    hovered.value = index;
-    chartHovered.value = index;
+const periodHighlight = computed(
+    () => hoveredPeriod.value ?? props.pulls.find((pull) => pull.id === hoveredPull.value)?.period ?? null,
+);
+
+const isLit = ({ pull, losses }) =>
+    [pull, ...losses].some((part) => part.id === hoveredPull.value) ||
+    (hoveredPeriod.value !== null && pull.period === hoveredPeriod.value);
+
+const hoverTop = (pull) => {
+    hoveredPull.value = pull?.id ?? null;
 };
-const trailBannerId = ref(null);
 
-const tops = computed(() => props.pulls.filter((pull) => pull.rank === 'top'));
-const mids = computed(() => props.pulls.filter((pull) => pull.rank === 'mid'));
-const newestTops = computed(() => [...tops.value].reverse());
+const tops = computed(() => topsOf(props.pulls));
+
+const hasLosses = computed(() => tops.value.some((pull) => pull.kind === 'lost'));
+const merged = computed(() => Boolean(settings.value.pullsMerge) && hasLosses.value);
+
+const toggleMerge = () => {
+    settings.value.pullsMerge = !merged.value;
+    saveSettings(true);
+};
+
+const mergedTitle = ({ pull, losses, pity }) =>
+    [
+        pull.name,
+        `pity ${[...losses, pull].map((part) => part.pity).join(' + ')} = ${pity}`,
+        pull.time.slice(0, 10),
+    ].join(' · ');
+
+const topItems = computed(() =>
+    (merged.value ? mergeLosses(tops.value) : tops.value.map((pull) => ({ pull, losses: [], pity: pull.pity }))).map(
+        (item) =>
+            item.losses.length
+                ? { ...item, display: { ...item.pull, pity: item.pity }, title: mergedTitle(item) }
+                : { ...item, display: item.pull, title: null },
+    ),
+);
+const newestTops = computed(() => [...topItems.value].reverse());
+
+const TOP_ROWS = 5;
+const TOP_MIN_WIDTH = 88;
+const TOP_GAP = 6;
+
+const topList = ref(null);
+const topListWidth = useElementWidth(topList);
+const topsExpanded = ref(false);
+const topCols = computed(() => Math.max(1, Math.floor((topListWidth.value + TOP_GAP) / (TOP_MIN_WIDTH + TOP_GAP))));
+const topLimit = computed(() => topCols.value * TOP_ROWS);
+const shownTops = computed(() => (topsExpanded.value ? newestTops.value : newestTops.value.slice(0, topLimit.value)));
 const hasKinds = computed(() => tops.value.some((pull) => pull.kind !== 'other'));
+const legend = computed(() => KINDS.filter((kind) => tops.value.some((pull) => pull.kind === kind.id)));
 
-const rules = computed(() => new Map(props.banners.map((banner) => [banner.id, banner.rule])));
+const rules = computed(() => rulesOf(props.banners));
 
 const hasChart = computed(() => props.periods.list.length > 1);
-const series = computed(() => periodSeries(props.pulls, props.periods.list));
+const series = computed(() => periodSeries(props.pulls, props.periods));
 
-const badges = computed(() =>
-    earnBadges({ pulls: props.allPulls, banners: props.banners, periods: props.periods, topLabel: props.topName }),
-);
+const badgeOptions = computed(() => ({
+    banners: props.banners,
+    periods: props.periods,
+    topLabel: game.value.topName,
+    cosmeticOf: game.value.adapter.cosmeticOf,
+    titles: game.value.adapter.badgeTitles,
+}));
+const badges = computed(() => earnBadges({ ...badgeOptions.value, pulls: props.allPulls }));
+const guide = computed(() => badgeGuide(badgeOptions.value));
+
+const cosmetics = computed(() => cosmeticCollection(game.value.adapter, props.pulls, props.allPulls));
 
 const trailOptions = computed(() => props.activeBanners.filter((banner) => banner.total > 0 && !banner.oneTime));
-const trailBanner = computed(
-    () => trailOptions.value.find((banner) => banner.id === trailBannerId.value) ?? trailOptions.value[0] ?? null,
-);
+const { picked: trailBanner, pickedId: trailBannerId } = usePicked(trailOptions);
 const trailPulls = computed(() => props.pulls.filter((pull) => pull.bannerId === trailBanner.value?.id));
 
+const histogram = computed(() =>
+    trailBanner.value?.rule?.hard ? pityHistogram(topsOf(trailPulls.value), trailBanner.value.rule) : null,
+);
+
+const softStats = computed(() => {
+    const soft = histogram.value?.soft;
+
+    return soft
+        ? [
+              { label: 'in soft pity', value: formatPercent(soft.share) },
+              { label: 'expected', value: formatPercent(soft.expected) },
+          ]
+        : null;
+});
+
 const luck = computed(() => luckSeries(tops.value, rules.value));
-const luckNow = computed(() => luck.value.at(-1)?.value ?? 0);
+
+const luckStats = computed(() => {
+    const now = luck.value.at(-1)?.value ?? 0;
+
+    return [{ label: luckPhrase(now), value: Math.abs(Math.round(now)) }];
+});
+
+const plannable = (banner) => isLimited(banner) && Boolean(banner.rule?.hard);
+const plannerBanners = computed(() => props.banners.filter(plannable));
+const activePlannerBanners = computed(() => props.activeBanners.filter(plannable));
+
+const chartTabs = computed(() =>
+    chartTabsFor(
+        [
+            hasChart.value && 'patch',
+            trailBanner.value && 'trail',
+            histogram.value && 'histogram',
+            luck.value.length > 1 && 'luck',
+            plannerBanners.value.length > 0 && 'planner',
+            game.value.adapter.currency && 'savings',
+        ],
+        props.periods.kind,
+    ),
+);
+const chartTab = computed(
+    () => chartTabs.value.find((tab) => tab.id === settings.value.pullsChart) ?? chartTabs.value[0] ?? null,
+);
+
+const selectChart = (id) => {
+    if (settings.value.pullsChart === id) return;
+    hoveredPeriod.value = null;
+    hoveredPull.value = null;
+    settings.value.pullsChart = id;
+    saveSettings(true);
+};
 
 const coin = computed(() => coinRecord(tops.value));
-const hasCoin = computed(() => coin.value.flips.length > 0 || coin.value.guaranteed > 0);
+const hasCoin = computed(() => coin.value.flips.length > 0);
+
+const COIN_SIZE = 14;
+const COIN_GAP = 6;
+const coinSection = ref(null);
+const coinSectionWidth = useElementWidth(coinSection);
+const coinWidth = computed(() => {
+    const count = coin.value.flips.length;
+
+    if (!count || !coinSectionWidth.value) return null;
+
+    const perRow = Math.max(1, Math.floor((coinSectionWidth.value + COIN_GAP) / (COIN_SIZE + COIN_GAP)));
+
+    return `${Math.min(count, perRow) * (COIN_SIZE + COIN_GAP) - COIN_GAP}px`;
+});
 
 const most = computed(() => mostPulled(props.pulls));
 
-const oddsRows = computed(() =>
-    props.banners
-        .filter((banner) => banner.rule?.hard && !banner.oneTime)
-        .map((banner) => ({ banner, odds: bannerOdds(banner.rule, banner.current, props.perPull) })),
-);
-
-const worstText = (odds) => worstCaseText(odds, props.currency);
-
 const summary = computed(() => {
-    const topAvg = averagePity(tops.value);
-    const midAvg = averagePity(mids.value);
+    const stats = pullSummary(props.pulls);
 
-    return [
-        { label: 'pulls', value: props.pulls.length.toLocaleString('en') },
-        { label: props.topName, value: tops.value.length, tone: 'is-gold' },
-        { label: `avg ${props.topName} pity`, value: topAvg === null ? '-' : Math.round(topAvg) },
-        { label: props.midName, value: mids.value.length, tone: 'is-purple' },
-        { label: `avg ${props.midName} pity`, value: midAvg === null ? '-' : midAvg.toFixed(1) },
-        coin.value.rate !== null && { label: '50:50 won', value: `${(coin.value.rate * 100).toFixed(1)}%` },
-    ].filter(Boolean);
+    return SUMMARY_ROWS.filter((row) => stats[row.id] !== null).map((row) => ({
+        label: row.label ?? game.value.topName,
+        value: row.format(stats[row.id]),
+    }));
 });
 </script>

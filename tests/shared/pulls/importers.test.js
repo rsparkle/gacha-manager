@@ -97,10 +97,62 @@ describe('nteHistoryExporter', () => {
         expect(a.list[0].id).toBe(b.list[0].id);
     });
 
+    it('flags chase rewards and the free reward after every 10th pull', () => {
+        const board = (timestamp, ordinal, overrides) =>
+            nteRecord(timestamp, ordinal, {
+                pool_group_id: 'Lottery_LimitedCharacter',
+                result_type: 'dice',
+                roll_result: 3,
+                ...overrides,
+            });
+        const gift = { result_type: 'points_gift', roll_result: 0, reward_rank: 'A', reward_type: 'character' };
+        const chase = { result_type: 'chase_reward', roll_result: -4, reward_type: 'item' };
+        const singles = Array.from({ length: 7 }, (_, index) => board(`2026-07-07 22:00:0${index}`, 0));
+        const shapes = { 8: gift, 7: gift, 6: chase };
+        const tenPull = Array.from({ length: 12 }, (_, index) => board('2026-07-28 23:44:20', index, shapes[index]));
+
+        const { list } = nteHistoryExporter.read(nteFile([...tenPull, ...singles]), { adapter: neverness });
+        const flagged = list.filter((record) => record.bonus);
+
+        expect(list).toHaveLength(19);
+        expect(flagged.map((record) => record.result_type)).toEqual(['points_gift', 'chase_reward']);
+        expect(flagged[0].id).toBe(
+            `${Date.UTC(2026, 6, 28, 23, 44, 20) / 1000}${String(999999999 - 8).padStart(9, '0')}`,
+        );
+    });
+
+    it('finds the bonus rhythm when the history starts mid-cycle', () => {
+        const gift = { result_type: 'points_gift', roll_result: 0, reward_rank: 'A', reward_type: 'character' };
+        const board = (timestamp, ordinal, overrides) =>
+            nteRecord(timestamp, ordinal, {
+                pool_group_id: 'Lottery_LimitedCharacter',
+                result_type: 'dice',
+                roll_result: 3,
+                ...overrides,
+            });
+        const partial = [0, 1, 2].map((ordinal) => board('2026-08-18 23:21:45', ordinal, ordinal === 0 ? gift : {}));
+        const tenPull = Array.from({ length: 11 }, (_, ordinal) =>
+            board('2026-08-18 23:22:25', ordinal, ordinal === 6 || ordinal === 2 ? gift : {}),
+        );
+
+        const { list } = nteHistoryExporter.read(nteFile([...tenPull, ...partial]), { adapter: neverness });
+
+        expect(list.filter((record) => record.bonus).map((record) => record.id)).toEqual([
+            `${Date.UTC(2026, 7, 18, 23, 22, 25) / 1000}${999999999 - 6}`,
+        ]);
+    });
+
+    it('takes the timezone from the account region', () => {
+        const servers = { America: { utc_offset: -5 }, SEA: { utc_offset: 8 } };
+        const file = nteFile([nteRecord('2026-07-16 13:24:48', 0)], { account_region: 'NA_SA' });
+
+        expect(nteHistoryExporter.read(file, { adapter: neverness, servers }).timezone).toBe(-5);
+    });
+
     it('rejects unknown versions, missing uids and empty files', () => {
         const read = (data) => () => nteHistoryExporter.read(data, { adapter: neverness });
 
-        expect(read(nteFile([], { format_version: 2 }))).toThrow('unsupported_file_version');
+        expect(read(nteFile([], { format_version: 2 }))).toThrow('unsupported_export_version');
         expect(read(nteFile([nteRecord('2026-01-01 00:00:00', 0)], { user_uid: '' }))).toThrow('uid_required');
         expect(read(nteFile([]))).toThrow('no_pulls_found');
     });
@@ -165,7 +217,7 @@ describe('importersFor', () => {
         expect(labels('Genshin Impact')).toEqual(['paimon.moe']);
         expect(labels('Honkai: Star Rail')).toEqual(['Star Rail Station']);
         expect(labels('Zenless Zone Zero')).toEqual(['rng.moe']);
-        expect(labels('Neverness To Everness')).toEqual(['NTE History Exporter']);
+        expect(labels('Neverness To Everness')).toEqual(["Golumpa's nte-exporter"]);
         expect(importersFor(undefined)).toEqual([]);
     });
 });

@@ -2,140 +2,247 @@
     <section ref="root" class="dash-section share-panel">
         <header class="dash-head">
             <h3 class="dash-title">Share card</h3>
+            <select
+                v-if="chartOptions.length > 1"
+                v-model="chartId"
+                class="pulls-select share-chart-select"
+                aria-label="Chart on the card"
+            >
+                <option v-for="option in chartOptions" :key="option.id" :value="option.id">
+                    {{ option.label }}
+                </option>
+            </select>
+            <select v-model="luckyPity" class="pulls-select" aria-label="Highest pity shown on the card">
+                <option v-for="pity in LUCKY_PITIES" :key="pity" :value="pity">Pity ≤ {{ pity }}</option>
+            </select>
+            <div v-if="sticker" class="share-sticker-slot">
+                <label class="share-sticker-toggle">
+                    <input v-model="showSticker" type="checkbox" />
+                    Sticker?
+                </label>
+            </div>
+            <div class="dash-actions">
+                <ExportMenu :disabled="busy" @copy="copyImage" @save="saveImage" />
+            </div>
         </header>
 
-        <div class="share-body">
-            <canvas ref="canvas" class="share-canvas" />
-
-            <div class="share-actions">
-                <button class="pulls-btn share-btn" :disabled="busy" @click="copyImage">Copy image</button>
-                <button class="pulls-btn share-btn" :disabled="busy" @click="saveImage">Save as PNG</button>
-            </div>
-        </div>
+        <canvas ref="canvas" class="share-canvas" />
     </section>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
-import platform from '#platform';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
+import ExportMenu from './ExportMenu.vue';
 import { useSettings } from '../../composables/useSettings.js';
-import { useNotification } from '../../composables/useNotification.js';
-import { canvasBlob, drawShareCard } from '../../lib/shareCard.js';
-import { coinRecord, dateOf, periodSeries } from '../../../shared/pulls/insights.js';
+import { useImageExport } from '../../composables/useImageExport.js';
+import { usePullGame } from '../../composables/usePullGame.js';
+import { useIconCache } from '../../composables/useIconCache.js';
+import { drawShareCard } from '../../lib/shareCard.js';
+import { themeColors } from '../../lib/themeColors.js';
+import {
+    coinRecord,
+    isFlip,
+    luckSeries,
+    periodSeries,
+    pityHistogram,
+    rulesOf,
+    topsOf,
+} from '../../../shared/pulls/insights.js';
+import { chartTabsFor, formatMonth, luckSummary } from '../../../shared/pulls/format.js';
 import { averagePity } from '../../../shared/pulls/pity.js';
+import { pityCurveKey } from '../../../shared/pulls/banners.js';
+import { themeAsset } from '../../themes.js';
 
 const props = defineProps({
     pulls: { type: Array, required: true },
+    banners: { type: Array, default: () => [] },
     periods: { type: Object, required: true },
     scopeLabel: { type: String, default: null },
-    gameName: { type: String, required: true },
     accountLabel: { type: String, default: '' },
-    pullNoun: { type: String, default: 'pulls' },
-    topPlural: { type: String, default: 'five-stars' },
-    midName: { type: String, default: '4★' },
     fileName: { type: String, default: 'pulls.png' },
 });
 
-const MEDALS = 12;
+const LUCKY_PITIES = [10, 20, 30, 40, 50];
+const LUCKY_MAX = 7;
 
-const { settings } = useSettings();
-const { createNotification } = useNotification();
+const { settings, saveSettings } = useSettings();
+const game = usePullGame();
 
 const root = ref(null);
 const canvas = ref(null);
-const busy = ref(false);
+const chartId = ref('patch');
+const luckyPity = computed({
+    get: () => (LUCKY_PITIES.includes(settings.value.shareCardPity) ? settings.value.shareCardPity : 30),
+    set: (pity) => {
+        settings.value.shareCardPity = pity;
+        saveSettings(true);
+    },
+});
+const showSticker = ref(true);
+const sticker = shallowRef(null);
 
-const monthOf = (time) =>
-    new Date(`${dateOf(time)}T00:00:00Z`).toLocaleDateString('en', {
-        month: 'short',
-        year: 'numeric',
-        timeZone: 'UTC',
-    });
+watch(
+    () => themeAsset(settings.value.theme, 'tasks_completed'),
+    (url) => {
+        sticker.value = null;
 
-const card = computed(() => {
-    const tops = props.pulls.filter((pull) => pull.rank === 'top');
-    const coin = coinRecord(tops);
-    const luckiest = tops.reduce((best, pull) => (!best || pull.pity < best.pity ? pull : best), null);
-    const avgPity = averagePity(tops);
-    const first = props.pulls[0];
-    const last = props.pulls.at(-1);
-    const newest = [...tops].reverse().slice(0, MEDALS);
+        if (!url) return;
+
+        const image = new Image();
+
+        image.onload = () => {
+            if (themeAsset(settings.value.theme, 'tasks_completed') === url) sticker.value = image;
+        };
+        image.src = url;
+    },
+    { immediate: true },
+);
+
+const tops = computed(() => topsOf(props.pulls));
+const rules = computed(() => rulesOf(props.banners));
+
+const luckyOrder = computed(() =>
+    tops.value
+        .filter((pull) => pull.pity && pull.kind !== 'lost')
+        .sort((a, b) => a.pity - b.pity || a.time.localeCompare(b.time)),
+);
+
+const histogramRule = computed(() => {
+    const used = new Set(tops.value.map((pull) => pull.bannerId));
+
+    return props.banners
+        .filter((banner) => used.has(banner.id) && banner.rule?.hard)
+        .map((banner) => banner.rule)
+        .reduce((widest, rule) => (!widest || rule.hard > widest.hard ? rule : widest), null);
+});
+
+const luck = computed(() => luckSeries(tops.value, rules.value));
+
+const chartOptions = computed(() =>
+    chartTabsFor(['patch', histogramRule.value && 'histogram', luck.value.length > 1 && 'luck'], props.periods.kind),
+);
+
+const chart = computed(() => {
+    const option = chartOptions.value.find((item) => item.id === chartId.value) ?? chartOptions.value[0];
+
+    if (option.id === 'histogram') {
+        const { buckets } = pityHistogram(tops.value, histogramRule.value);
+
+        return {
+            kind: 'histogram',
+            label: option.label,
+            values: buckets.map((bucket) => ({ from: bucket.from, count: bucket.pulls.length })),
+        };
+    }
+
+    if (option.id === 'luck') {
+        const now = Math.round(luck.value.at(-1).value);
+
+        return {
+            kind: 'luck',
+            label: `${option.label} · ${luckSummary(now)}`,
+            values: luck.value.map((point) => point.value),
+            start: formatMonth(luck.value[0].pull.time),
+            end: formatMonth(luck.value.at(-1).pull.time),
+        };
+    }
+
+    const series = periodSeries(props.pulls, props.periods, props.pulls[0]?.period ?? 0);
 
     return {
-        title: `${props.accountLabel ? `${props.accountLabel}'s` : 'My'} ${props.pullNoun}`,
-        subtitle: [props.gameName, props.scopeLabel, first && `${monthOf(first.time)} – ${monthOf(last.time)}`]
+        kind: 'patch',
+        label: option.label,
+        values: series.map((point) => point.count),
+        start: series[0]?.label,
+        end: series.at(-1)?.label,
+    };
+});
+
+const soloRateUp = computed(() => {
+    const ids = new Set(props.pulls.map((pull) => pull.bannerId));
+    const rateUp = ids.size === 1 ? props.banners.find((banner) => ids.has(banner.id))?.rule?.rateUp : null;
+    const flips = rateUp ? tops.value.filter(isFlip) : [];
+
+    if (!flips.length) return null;
+
+    const won = flips.filter((pull) => pull.kind === 'won').length;
+
+    return { value: `${((won / flips.length) * 100).toFixed(1)}%`, label: `${rateUp} won` };
+});
+
+const card = computed(() => {
+    const coin = coinRecord(tops.value);
+    const luckiest = luckyOrder.value[0] ?? null;
+    const avgPity = averagePity(tops.value);
+    const samePity = new Set(tops.value.map((pull) => pityCurveKey(rules.value.get(pull.bannerId)))).size <= 1;
+    const first = props.pulls[0];
+    const last = props.pulls.at(-1);
+    const lucky = luckyOrder.value
+        .filter((pull) => pull.pity <= luckyPity.value)
+        .slice(0, LUCKY_MAX)
+        .map((pull) => ({ name: String(pull.name), pity: pull.pity, icon: game.value.iconFor(pull) }));
+
+    return {
+        title: `My ${game.value.adapter.pullNoun}`,
+        subtitle: [
+            game.value.name,
+            props.accountLabel,
+            first && `${formatMonth(first.time)} – ${formatMonth(last.time)}`,
+        ]
             .filter(Boolean)
             .join(' · '),
-        topCount: tops.length,
-        topNoun: props.topPlural,
+        scope: props.scopeLabel,
+        topCount: tops.value.length,
+        topNoun: game.value.topPlural,
         stats: [
             { value: props.pulls.length.toLocaleString('en'), label: 'pulls' },
-            { value: avgPity === null ? '-' : Math.round(avgPity), label: 'avg pity' },
-            coin.rate === null
-                ? { value: props.pulls.filter((pull) => pull.rank === 'mid').length, label: `${props.midName} pulls` }
-                : { value: `${(coin.rate * 100).toFixed(1)}%`, label: '50:50 won' },
+            samePity && { value: avgPity === null ? '-' : Math.round(avgPity), label: 'avg pity' },
+            soloRateUp.value ??
+                (coin.rate !== null && { value: `${(coin.rate * 100).toFixed(1)}%`, label: '50:50 won' }),
             { value: luckiest ? `Pity ${luckiest.pity}` : '-', label: 'luckiest pull' },
-        ],
-        medals: newest.map((pull) => ({ text: String(pull.name).slice(0, 2), kind: pull.kind })),
-        extra: tops.length - newest.length,
-        spark: periodSeries(props.pulls, props.periods.list).map((point) => point.count),
+        ].filter(Boolean),
+        lucky,
+        chart: chart.value,
         flips: coin.flips,
     };
 });
 
-const colors = () => {
-    const style = getComputedStyle(root.value);
-    const read = (name) => style.getPropertyValue(name).trim();
-
-    return {
-        bg: read('--bg'),
-        panel: read('--panel'),
-        border: read('--border'),
-        text: read('--text'),
-        muted: read('--muted2'),
-        accent: read('--accent'),
-        kinds: {
-            won: read('--kind-won'),
-            lost: read('--kind-lost'),
-            guaranteed: read('--kind-guaranteed'),
-            other: read('--kind-other'),
-        },
-    };
+const COLORS = {
+    bg: '--bg',
+    panel: '--panel',
+    border: '--border',
+    text: '--text',
+    muted: '--muted2',
+    accent: '--accent',
+    top: '--rank-top',
+    won: '--kind-won',
+    lost: '--kind-lost',
 };
 
 const draw = () => {
-    if (canvas.value && root.value) return drawShareCard(canvas.value, card.value, colors());
+    if (!canvas.value || !root.value) return;
+
+    const lucky = card.value.lucky.map((pull) => ({ ...pull, image: icons.get(pull.icon) }));
+
+    return drawShareCard(
+        canvas.value,
+        { ...card.value, lucky, sticker: showSticker.value ? sticker.value : null },
+        themeColors(root.value, COLORS),
+    );
 };
 
-const run = async (action, success) => {
-    busy.value = true;
+const icons = useIconCache(() => requestAnimationFrame(draw));
 
-    try {
+const { busy, copyImage, saveImage } = useImageExport({
+    render: async () => {
         await draw();
 
-        if (await action(await canvasBlob(canvas.value))) createNotification('success', success, 1500);
-    } catch (err) {
-        createNotification('error', `Error: ${err.message}`, 2500);
-    } finally {
-        busy.value = false;
-    }
-};
-
-const copyImage = () =>
-    run(async (blob) => {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-
-        return true;
-    }, 'Image copied!');
-
-const saveImage = () =>
-    run(
-        async (blob) =>
-            platform.pulls.saveImage({ fileName: props.fileName, bytes: new Uint8Array(await blob.arrayBuffer()) }),
-        'Image saved!',
-    );
+        return canvas.value;
+    },
+    fileName: () => props.fileName,
+});
 
 onMounted(draw);
 
-watch([card, () => settings.value.theme], () => requestAnimationFrame(draw));
+watch([card, () => settings.value.theme, sticker, showSticker], () => requestAnimationFrame(draw));
 </script>
