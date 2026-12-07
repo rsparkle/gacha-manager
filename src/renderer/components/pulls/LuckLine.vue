@@ -32,18 +32,20 @@
 
                     <span class="luck-line-label" :style="{ top: `${y(0) - 16}px` }">average</span>
 
-                    <PullAvatar
-                        v-for="point in placed"
-                        :key="point.pull.id"
-                        class="luck-line-avatar chart-pop"
-                        :pull="point.pull"
-                        :size="avatarSize"
-                        :style="{ left: `${place(point.x)}%`, top: `${point.y}px`, '--d': point.delay }"
-                        :titled="false"
-                        :class="{ lit: point.pull.id === highlight }"
-                        @mouseenter="enter(point.pull, $event)"
-                        @mouseleave="leave"
-                    />
+                    <div class="chart-track" :style="track">
+                        <PullAvatar
+                            v-for="point in placed"
+                            :key="point.pull.id"
+                            class="luck-line-avatar chart-pop"
+                            :pull="point.pull"
+                            :size="avatarSize"
+                            :style="{ left: `${point.x}%`, top: `${point.y}px`, '--d': point.delay }"
+                            :titled="false"
+                            :class="{ lit: point.pull.id === highlight }"
+                            @mouseenter="enter(point.pull, $event)"
+                            @mouseleave="leave"
+                        />
+                    </div>
                 </div>
             </div>
         </div>
@@ -74,7 +76,7 @@ const HEIGHT = TOP + PLOT + 22;
 const MIN_POINTS = 6;
 const AVATAR_MAX = 36;
 
-const { frame, start, end, zoomed, dragging, progress, place, events, reset } = useChartZoom(
+const { frame, start, end, zoomed, dragging, progress, track, events, reset } = useChartZoom(
     () => props.points,
     () => MIN_POINTS / Math.max(1, props.points.length),
     { pinch: true },

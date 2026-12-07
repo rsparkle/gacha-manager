@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.2] - 2026-12-07
+### Changed
+- When a phase has more than one new character, the schedule shows a separate trailer for each, one day apart, instead of one shared trailer
+- The pity trail opens zoomed in on your last 80 5★s (20 on the mobile layout)
+### Fixed
+- Dragging the pity trail or luck line no longer lags with long histories
+
 ## [2.0.1] - 2026-12-07
 ### Added
 - Push notifications, even with the site closed (web-only). 

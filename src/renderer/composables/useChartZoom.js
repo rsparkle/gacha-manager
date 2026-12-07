@@ -3,7 +3,7 @@ import { clamp } from '../../shared/pulls/format.js';
 
 const MIN_PINCH_GAP = 24;
 
-export function useChartZoom(source, minSpan, { pinch = false } = {}) {
+export function useChartZoom(source, minSpan, { pinch = false, home = () => 0 } = {}) {
     const frame = ref(null);
     const start = ref(0);
     const end = ref(1);
@@ -25,7 +25,14 @@ export function useChartZoom(source, minSpan, { pinch = false } = {}) {
 
     const reset = () => set(0, 1);
 
-    watch(source, reset);
+    const goHome = () => {
+        const from = clamp(home(), 0, 1);
+
+        set(from, 1 - from);
+    };
+
+    goHome();
+    watch(source, goHome);
 
     const progress = computed(() => {
         const min = floor();
@@ -34,6 +41,11 @@ export function useChartZoom(source, minSpan, { pinch = false } = {}) {
     });
 
     const place = (percent) => ((percent / 100 - start.value) / (end.value - start.value)) * 100;
+
+    const track = computed(() => ({
+        width: `${100 / (end.value - start.value)}%`,
+        transform: `translateX(${-start.value * 100}%)`,
+    }));
 
     const fractionAt = (clientX) => {
         const rect = frame.value.getBoundingClientRect();
@@ -122,5 +134,5 @@ export function useChartZoom(source, minSpan, { pinch = false } = {}) {
         dblclick: reset,
     };
 
-    return { frame, start, end, zoomed, dragging, progress, place, events, reset };
+    return { frame, start, end, zoomed, dragging, progress, place, track, events, reset, goHome };
 }

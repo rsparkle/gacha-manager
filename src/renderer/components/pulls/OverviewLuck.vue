@@ -31,7 +31,7 @@
         <span
             v-for="line in drawn"
             :key="`end-${line.name}`"
-            class="overview-luck-end chart-pop"
+            class="chart-end-label overview-luck-end chart-pop"
             :style="{ left: `${line.end.x}%`, top: `${line.end.labelY}px`, '--line': line.color, '--d': 1 }"
             :title="`${line.name}: ${luckSummary(line.end.value)}`"
         >

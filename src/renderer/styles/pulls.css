@@ -282,26 +282,10 @@
 }
 
 .dash-sub,
-.dash-stat-label,
-.stat-label,
-.planner-note,
-.compare-vs,
-.galaxy-card-count,
-.badge-guide-hint,
-.luck-guide-note {
+.dash-stat-label {
     color: var(--muted);
     font-size: 12px;
     font-weight: 600;
-}
-
-.dash-sub::before {
-    content: '· ';
-}
-
-.dash-actions .dash-sub::before,
-.dash-actions.dash-sub::before,
-.overview-account.dash-sub::before {
-    content: none;
 }
 
 .chart-tabs {
@@ -387,24 +371,6 @@
     color: var(--accent);
     font-family: var(--font-mono);
     font-size: 13px;
-    font-weight: 700;
-}
-
-.stat {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 110px;
-    padding: 10px 14px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--panel);
-}
-
-.stat-value {
-    color: var(--text);
-    font-family: var(--font-mono);
-    font-size: 17px;
     font-weight: 700;
 }
 
@@ -586,6 +552,7 @@
 .badge-guide thead th {
     width: 118px;
     padding: 0 0 8px 6px;
+    color: var(--tier);
     text-align: center;
 }
 
@@ -626,6 +593,9 @@
 .badge-guide-hint,
 .luck-guide-note {
     display: block;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
 }
 
 .badge-guide tbody td {
@@ -674,10 +644,6 @@
 
 .badge-guide .rarity-5 {
     --tier: var(--rank-top);
-}
-
-.badge-guide thead th {
-    color: var(--tier);
 }
 
 .luck-guide {
@@ -842,10 +808,6 @@
     border-top: 1px solid var(--border);
 }
 
-.savings-end::before {
-    display: none;
-}
-
 .savings-line,
 .savings-chart .savings-end {
     transition:
@@ -931,7 +893,7 @@
     color: var(--text);
 }
 
-.overview-luck-end {
+.chart-end-label {
     position: absolute;
     display: inline-flex;
     align-items: center;
@@ -1323,6 +1285,11 @@
     fill: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
+.chart-track {
+    position: absolute;
+    inset: 0 auto 0 0;
+}
+
 .pity-trail-avatar,
 .luck-line-avatar {
     position: absolute;
@@ -1347,7 +1314,6 @@
 
 .luck-line.dense .avatar {
     font-size: 0;
-    border-width: 2px;
 }
 
 .chart-wrap {
@@ -1499,9 +1465,7 @@
     min-width: 0;
 }
 
-.planner-label,
-.galaxy-summary,
-.galaxy-luck span {
+.planner-label {
     color: var(--muted2);
     font-size: 12px;
     font-weight: 600;
@@ -1619,6 +1583,12 @@
 .planner-copy {
     min-width: 32px;
     padding: 4px 8px;
+}
+
+.planner-note {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
 }
 
 .planner-note.is-covered {
@@ -1805,6 +1775,12 @@
     gap: 10px;
 }
 
+.compare-vs {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
 .compare-name,
 .compare-side-head {
     display: inline-flex;
@@ -1817,6 +1793,10 @@
 
 .compare-side-head {
     margin: 0 0 8px;
+}
+
+.compare-side-head .dash-sub::before {
+    content: '· ';
 }
 
 .compare-dot {
@@ -2088,6 +2068,12 @@
     background: var(--panel);
 }
 
+.galaxy-card-count {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
 .galaxy-card-year {
     color: var(--text);
     font-family: var(--font-mono);
@@ -2189,6 +2175,13 @@
     font-size: 24px;
     font-weight: 700;
     line-height: 1;
+}
+
+.galaxy-summary,
+.galaxy-luck span {
+    color: var(--muted2);
+    font-size: 12px;
+    font-weight: 600;
 }
 
 .galaxy-summary strong {

@@ -59,7 +59,7 @@
                 @mouseleave="hovered = null"
             />
             <span
-                class="overview-luck-end savings-end chart-pop"
+                class="chart-end-label savings-end chart-pop"
                 :class="{ lit: hovered === line.id }"
                 :style="{ left: `${line.end.x}%`, top: `${line.end.labelY}px`, '--line': line.color, '--d': 1 }"
                 :title="line.name"

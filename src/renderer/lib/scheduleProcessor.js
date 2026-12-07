@@ -176,18 +176,30 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
             for (const { phaseKey, date, characters } of phases) {
                 if (characters.length === 0) continue;
 
-                const label = `${formatCharacterLabel(characters)} Trailer`;
-                const rumored = label.includes('?');
+                const groups =
+                    characters.length > 1
+                        ? characters.map((name, index) => ({
+                              key: `${phaseKey}_${index + 1}`,
+                              characters: [name],
+                              daysBefore: characters.length - 1 - index,
+                          }))
+                        : [{ key: phaseKey, characters, daysBefore: 0 }];
 
-                characterTrailers[`v${patch.version}_trailer_${phaseKey}`] = {
-                    date: globalAt(shiftDate(date, -gameData.character_trailer.distance), clock.trailerMinutes),
-                    type: 'trailer',
-                    portrait: !rumored,
-                    label,
-                    title: label,
-                    imgFiles: rumored ? entry.imgs : [characterImg(game, characters[0]), ...entry.imgs],
-                    confirmed: false,
-                };
+                for (const group of groups) {
+                    const label = `${formatCharacterLabel(group.characters)} Trailer`;
+                    const rumored = label.includes('?');
+                    const dateKey = shiftDate(date, -gameData.character_trailer.distance - group.daysBefore);
+
+                    characterTrailers[`v${patch.version}_trailer_${group.key}`] = {
+                        date: globalAt(dateKey, clock.trailerMinutes),
+                        type: 'trailer',
+                        portrait: !rumored,
+                        label,
+                        title: label,
+                        imgFiles: rumored ? entry.imgs : [characterImg(game, group.characters[0]), ...entry.imgs],
+                        confirmed: false,
+                    };
+                }
             }
         }
 

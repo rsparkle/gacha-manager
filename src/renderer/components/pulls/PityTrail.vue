@@ -22,18 +22,20 @@
                     <path class="chart-line" :d="paths.line" />
                 </svg>
 
-                <PullAvatar
-                    v-for="peak in peaks"
-                    :key="peak.pull.id"
-                    class="pity-trail-avatar chart-pop"
-                    :pull="peak.pull"
-                    :size="avatarSize"
-                    :style="{ left: `${place(peak.x)}%`, top: `${peak.y - 4}px`, '--d': peak.x / 100 }"
-                    :titled="false"
-                    :class="{ lit: peak.pull.id === highlight }"
-                    @mouseenter="enter(peak.pull, $event)"
-                    @mouseleave="leave"
-                />
+                <div class="chart-track" :style="track">
+                    <PullAvatar
+                        v-for="peak in peaks"
+                        :key="peak.pull.id"
+                        class="pity-trail-avatar chart-pop"
+                        :pull="peak.pull"
+                        :size="avatarSize"
+                        :style="{ left: `${peak.x}%`, top: `${peak.y - 4}px`, '--d': peak.d }"
+                        :titled="false"
+                        :class="{ lit: peak.pull.id === highlight }"
+                        @mouseenter="enter(peak.pull, $event)"
+                        @mouseleave="leave"
+                    />
+                </div>
             </div>
         </div>
 
@@ -48,6 +50,7 @@ import PullTip from './PullTip.vue';
 import { pityTrail } from '../../../shared/pulls/insights.js';
 import { areaPath, linePath } from '../../lib/chartPath.js';
 import { useChartZoom } from '../../composables/useChartZoom.js';
+import { useIsMobile } from '../../composables/useIsMobile.js';
 import { usePullTip } from '../../composables/usePullTip.js';
 
 const props = defineProps({
@@ -64,20 +67,32 @@ const PLOT = 170;
 const HEIGHT = TOP + PLOT + 6;
 const MIN_PULLS = 30;
 const AVATAR_MAX = 36;
+const TOPS_IN_VIEW = 80;
+const TOPS_IN_VIEW_MOBILE = 20;
 
 const trail = computed(() => pityTrail(props.pulls));
 
 const span = computed(() => Math.max(1, (trail.value.points.length + 1) * STEP));
 
-const { frame, start, end, zoomed, dragging, progress, place, events, reset } = useChartZoom(
+const { isMobile } = useIsMobile();
+
+const home = () => {
+    const limit = isMobile.value ? TOPS_IN_VIEW_MOBILE : TOPS_IN_VIEW;
+    const tops = trail.value.points.flatMap((point, i) => (point.top ? [i] : []));
+
+    return tops.length > limit ? ((tops[tops.length - limit - 1] + 1) * STEP) / span.value : 0;
+};
+
+const { frame, start, end, zoomed, dragging, progress, track, events, reset, goHome } = useChartZoom(
     () => props.pulls,
     () => MIN_PULLS / Math.max(1, trail.value.points.length),
-    { pinch: true },
+    { pinch: true, home },
 );
 
 const { tip, enter, leave } = usePullTip(emit);
 
 watch([start, end], leave);
+watch(isMobile, goHome);
 
 const avatarSize = computed(() => {
     const base = trail.value.points.length > 400 ? 14 : 22;
@@ -99,9 +114,15 @@ const paths = computed(() => {
     return { line: linePath(coords), area: areaPath(coords, y(0)) };
 });
 
-const peaks = computed(() =>
-    trail.value.points.flatMap((point, i) =>
-        point.top ? [{ pull: point.top, x: ((i * STEP + STEP / 2) / span.value) * 100, y: y(point.pity) }] : [],
-    ),
-);
+const peaks = computed(() => {
+    const from = home();
+
+    return trail.value.points.flatMap((point, i) => {
+        if (!point.top) return [];
+
+        const at = (i * STEP + STEP / 2) / span.value;
+
+        return [{ pull: point.top, x: at * 100, y: y(point.pity), d: (at - from) / (1 - from) }];
+    });
+});
 </script>
