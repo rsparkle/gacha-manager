@@ -1,7 +1,7 @@
 {
   "name": "gacha-manager",
   "productName": "Gacha Manager",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "An all-in-one app for your gacha routine: dailies, resets, patch schedules and pull history",
   "main": ".vite/build/main.js",
   "private": true,

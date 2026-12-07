@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.0.3] - 2026-12-07
+### Fixed
+- The pull planner no longer shows 100% before a goal is actually guaranteed
+
 ## [2.0.2] - 2026-12-07
 ### Changed
 - When a phase has more than one new character, the schedule shows a separate trailer for each, one day apart, instead of one shared trailer

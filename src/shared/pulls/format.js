@@ -48,7 +48,8 @@ export function formatChance(value) {
 
     const percent = value * 100;
 
-    if (percent >= 99.95) return '100%';
+    if (value >= 1) return '100%';
+    if (percent >= 99) return `${Math.min(Math.floor(percent * 10) / 10, 99.9).toFixed(1)}%`;
 
     return `${percent.toFixed(percent < 10 ? 1 : 0)}%`;
 }

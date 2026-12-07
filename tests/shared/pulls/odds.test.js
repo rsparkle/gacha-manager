@@ -89,10 +89,12 @@ describe('lossCost', () => {
 });
 
 describe('formatChance', () => {
-    it('keeps a decimal under 10% and rounds near-certain to 100%', () => {
+    it('keeps a decimal under 10% and above 99%, and only shows 100% when certain', () => {
         expect(formatChance(0.058)).toBe('5.8%');
         expect(formatChance(0.32)).toBe('32%');
-        expect(formatChance(0.9996)).toBe('100%');
+        expect(formatChance(0.99504)).toBe('99.5%');
+        expect(formatChance(0.9996)).toBe('99.9%');
+        expect(formatChance(1)).toBe('100%');
         expect(formatChance(null)).toBe('-');
     });
 });
