@@ -1,6 +1,6 @@
 import { ref } from 'vue';
 import platform from '#platform';
-import { DEFAULT_SETTINGS } from '../../shared/settings.js';
+import { DEFAULT_SETTINGS, normalizePushNotifications } from '../../shared/settings.js';
 import { useNotification } from './useNotification.js';
 
 const { createNotification } = useNotification();
@@ -28,6 +28,7 @@ async function loadSettings() {
     loaded.automaticDailies ??= {};
     loaded.deadlineNotifications ??= {};
     loaded.monthlySubNotifications ??= {};
+    loaded.pushNotifications = normalizePushNotifications(loaded.pushNotifications);
 
     settings.value = loaded;
 }

@@ -83,6 +83,67 @@
                         </div>
                     </div>
 
+                    <div v-if="push" class="settings-section settings-section--plain">
+                        <div class="settings-row">
+                            <div class="settings-row-label">
+                                <span class="settings-row-title">Push notifications</span>
+                                <small>Get task reminders on this device, even when Gacha Manager is closed</small>
+                            </div>
+                            <label class="toggle">
+                                <input
+                                    type="checkbox"
+                                    :checked="pushStatus === 'on'"
+                                    :disabled="pushBusy || !pushAvailable"
+                                    @click.prevent="togglePush"
+                                />
+                                <span class="toggle-box">
+                                    <svg class="toggle-check" viewBox="0 0 16 16" width="10" height="10">
+                                        <path
+                                            d="M2 8.5L6 12L14 3"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="2.2"
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                        />
+                                    </svg>
+                                </span>
+                            </label>
+                        </div>
+
+                        <p v-if="pushHint" class="push-hint">{{ pushHint }}</p>
+
+                        <template v-if="pushStatus === 'on'">
+                            <p class="push-options-title">Remind me</p>
+                            <div class="radio-group">
+                                <label v-for="lead in REMINDER_LEADS" :key="lead">
+                                    <input
+                                        v-model="draft.pushNotifications.lead"
+                                        type="radio"
+                                        name="pushLead"
+                                        :value="lead"
+                                    />
+                                    {{ leadLabel(lead) }}
+                                </label>
+                            </div>
+
+                            <p class="push-options-title">For these tasks</p>
+                            <div class="push-types">
+                                <button
+                                    v-for="type in pushTypes"
+                                    :key="type"
+                                    type="button"
+                                    class="text-toggle"
+                                    :class="{ active: draft.pushNotifications.types.includes(type) }"
+                                    :aria-pressed="draft.pushNotifications.types.includes(type)"
+                                    @click="togglePushType(type)"
+                                >
+                                    {{ type === CUSTOM_TYPE ? 'Custom tasks' : type }}
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+
                     <div class="settings-section settings-section--plain">
                         <div class="settings-row">
                             <div class="settings-row-label">
@@ -182,8 +243,8 @@
                                 @click="toggleScheduleGame(game.name)"
                             >
                                 <img
-                                    v-if="scheduleIcons[game.name]"
-                                    :src="scheduleIcons[game.name]"
+                                    v-if="gameIcons[game.name]"
+                                    :src="gameIcons[game.name]"
                                     alt=""
                                     class="schedule-game-icon"
                                 />
@@ -216,9 +277,21 @@
                         <p class="settings-section-desc">Configure automatic dailies and notifications per account</p>
                         <div class="game-groups">
                             <div v-for="game in trackedGames" :key="game.name" class="game-group">
-                                <p class="game-group-title">{{ game.displayName ?? game.name }}</p>
                                 <div class="account-grid">
                                     <div v-for="account in game.accounts" :key="account.id" class="account-chip-row">
+                                        <img
+                                            v-if="gameIcons[game.name]"
+                                            :src="gameIcons[game.name]"
+                                            :alt="game.displayName ?? game.name"
+                                            :title="game.displayName ?? game.name"
+                                            class="account-game-icon"
+                                        />
+                                        <span
+                                            v-else
+                                            class="account-game-letter"
+                                            :title="game.displayName ?? game.name"
+                                            >{{ (game.displayName ?? game.name).charAt(0) }}</span
+                                        >
                                         <span class="account-chip-label">{{ accountName(account) }}</span>
                                         <span v-if="account.server" class="account-chip-server">{{
                                             account.server
@@ -340,15 +413,25 @@ import { useInlineEdit } from '../composables/useInlineEdit.js';
 import { clearIconUrls } from '../lib/iconUrls.js';
 import { OTHERS, OTHERS_COLOR } from '../lib/scheduleProcessor.js';
 import { accountName, slugify } from '../../shared/format.js';
-import { isMonthlySubUrgent } from '../../shared/tasks.js';
+import { CUSTOM_TYPE, isMonthlySubUrgent } from '../../shared/tasks.js';
+import { reminderTypes } from '../../shared/pushReminders.js';
+import { REMINDER_LEADS } from '../../shared/settings.js';
 
 const HIGHLIGHT_MS = 1600;
+
+const leadLabel = (lead) => {
+    if (lead === 'urgent') return 'When most of the time is up, same as the Windows app';
+    if (lead < 60) return `${lead} minutes before the deadline`;
+
+    return `${lead / 60} ${lead === 60 ? 'hour' : 'hours'} before the deadline`;
+};
 
 const { settings, showSettings, settingsFocus, toggleSetting, saveSettings } = useSettings();
 const { createNotification } = useNotification();
 const {
     accountsPerGame,
     gameConfig,
+    gameTasks,
     independentEvents,
     gamesWithAccounts,
     loadAccounts,
@@ -358,11 +441,17 @@ const {
 } = useAccounts();
 const { confirm } = useConfirm();
 const desktop = platform.desktop;
+const push = platform.push;
+const pushStatus = ref('off');
+const pushBusy = ref(false);
+const pushAvailable = computed(() => pushStatus.value === 'on' || pushStatus.value === 'off');
+const pushHint = computed(() => push?.hints[pushStatus.value]);
+const pushTypes = computed(() => reminderTypes(gameTasks.value));
 const draft = ref(null);
 const subDrafts = ref({});
 const highlighted = ref(null);
 const scheduleGamesSection = ref(null);
-const scheduleIcons = reactive({});
+const gameIcons = reactive({});
 let highlightTimeout;
 
 const sections = { scheduleGames: scheduleGamesSection };
@@ -449,14 +538,14 @@ const resetDraft = () => {
     subEdit.cancel();
 };
 
-const loadScheduleIcons = () =>
+const loadGameIcons = () =>
     Promise.all(
         scheduleGames.value
-            .filter((game) => game.name !== OTHERS && !scheduleIcons[game.name])
+            .filter((game) => game.name !== OTHERS && !gameIcons[game.name])
             .map(async (game) => {
                 const url = await platform.images.getUrl(`games/${slugify(game.name)}_icon.webp`);
 
-                if (url) scheduleIcons[game.name] = url;
+                if (url) gameIcons[game.name] = url;
             }),
     );
 
@@ -485,7 +574,8 @@ watch(
         }
 
         resetDraft();
-        loadScheduleIcons();
+        loadGameIcons();
+        loadPushState();
         await nextTick();
         focusSection();
     },
@@ -533,6 +623,38 @@ const deleteCacheAssets = async () => {
     } catch (err) {
         createNotification('error', `Error: ${err.message}`, 2000);
     }
+};
+
+const loadPushState = async () => {
+    if (push) pushStatus.value = await push.status();
+};
+
+const togglePush = async () => {
+    if (pushBusy.value || !pushAvailable.value) return;
+
+    pushBusy.value = true;
+
+    try {
+        if (pushStatus.value === 'on') {
+            await push.disable();
+        } else {
+            await push.enable();
+            createNotification('success', 'Push notifications are on for this device', 2000);
+        }
+    } catch (err) {
+        createNotification('error', err.message, 3000);
+    } finally {
+        await loadPushState();
+        pushBusy.value = false;
+    }
+};
+
+const togglePushType = (type) => {
+    const types = draft.value.pushNotifications.types;
+
+    draft.value.pushNotifications.types = types.includes(type)
+        ? types.filter((item) => item !== type)
+        : [...types, type];
 };
 
 const exportBackup = async () => {
@@ -739,6 +861,32 @@ const importBackup = async () => {
     transform: scale(1);
 }
 
+.toggle:has(input:disabled) {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.push-hint {
+    margin: 10px 0 0;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.5;
+}
+
+.push-options-title {
+    margin: 16px 0 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.push-types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 10px;
+}
+
 .settings-section--highlight {
     margin: 0 -12px;
     padding-right: 12px;
@@ -784,9 +932,11 @@ const importBackup = async () => {
         filter 120ms ease;
 }
 
-.schedule-game:hover {
-    border-color: var(--gc);
-    opacity: 0.55;
+@media (hover: hover) {
+    .schedule-game:hover {
+        border-color: var(--gc);
+        opacity: 0.55;
+    }
 }
 
 .schedule-game.active {
@@ -794,8 +944,10 @@ const importBackup = async () => {
     filter: none;
 }
 
-.schedule-game.active:hover {
-    background: color-mix(in srgb, var(--gc) 12%, var(--panel));
+@media (hover: hover) {
+    .schedule-game.active:hover {
+        background: color-mix(in srgb, var(--gc) 12%, var(--panel));
+    }
 }
 
 .schedule-game:focus-visible {
@@ -844,14 +996,12 @@ const importBackup = async () => {
 .game-groups {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
 }
 
-.game-group-title {
-    margin: 0 0 2px;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--muted);
+.game-group + .game-group {
+    border-top: 1px solid var(--border);
 }
 
 .account-grid {
@@ -864,8 +1014,34 @@ const importBackup = async () => {
     align-items: center;
     gap: 10px;
     width: 100%;
-    padding: 9px 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+    padding: 8px 12px;
+}
+
+.account-chip-row + .account-chip-row {
+    border-top: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+}
+
+.account-game-icon,
+.account-game-letter {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    border-radius: 5px;
+}
+
+.account-game-icon {
+    object-fit: cover;
+}
+
+.account-game-letter {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-hover);
+    background: var(--panel-hover);
+    color: var(--muted2);
+    font-size: 10px;
+    font-weight: 700;
 }
 
 .account-chip-label {
@@ -875,9 +1051,13 @@ const importBackup = async () => {
 }
 
 .account-chip-server {
-    font-size: 11px;
-    color: var(--muted);
+    padding: 1px 6px;
+    border: 1px solid var(--border-hover);
+    border-radius: 6px;
+    color: var(--muted2);
     font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
 }
 
 .chip-toggles {
@@ -900,18 +1080,20 @@ const importBackup = async () => {
         color 120ms ease;
 }
 
-.text-toggle:not(:disabled):hover {
-    background: color-mix(in srgb, var(--text) 6%, transparent);
-    color: var(--text);
-}
-
 .text-toggle.active {
     background: color-mix(in srgb, var(--accent) 18%, transparent);
     color: var(--text);
 }
 
-.text-toggle.active:not(:disabled):hover {
-    background: color-mix(in srgb, var(--accent) 24%, transparent);
+@media (hover: hover) {
+    .text-toggle:not(:disabled):hover {
+        background: color-mix(in srgb, var(--text) 6%, transparent);
+        color: var(--text);
+    }
+
+    .text-toggle.active:not(:disabled):hover {
+        background: color-mix(in srgb, var(--accent) 24%, transparent);
+    }
 }
 
 .text-toggle:disabled {
@@ -956,8 +1138,16 @@ const importBackup = async () => {
     background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
-.sub-pill.split .text-toggle.active:not(:hover) {
-    background: transparent;
+@media (hover: hover) {
+    .sub-pill.split .text-toggle.active:not(:hover) {
+        background: transparent;
+    }
+}
+
+@media (hover: none) {
+    .sub-pill.split .text-toggle.active {
+        background: transparent;
+    }
 }
 
 .sub-pill.split.editing {
@@ -1025,7 +1215,12 @@ const importBackup = async () => {
 @media (max-width: 600px) {
     .account-chip-row {
         flex-wrap: wrap;
-        row-gap: 4px;
+        row-gap: 6px;
+    }
+
+    .chip-toggles {
+        flex-basis: 100%;
+        margin-left: 0;
     }
 
     .text-toggle {

@@ -4,11 +4,15 @@ export const CONFIG_URL = `${ASSETS_BASE}/${GAME_CONFIG_PATH}`;
 export const TASKS_URL = `${ASSETS_BASE}/${GAME_TASKS_PATH}`;
 export const INDEPENDENT_EVENTS_URL = `${ASSETS_BASE}/${INDEPENDENT_EVENTS_PATH}`;
 export const STATUS_URL = `${ASSETS_BASE}/${STATUS_PATH}`;
+export const WEB_ORIGIN = 'https://rsparkle.github.io';
 export const RELEASES_URL = 'https://github.com/rsparkle/gacha-manager/releases/latest';
 export const REPORT_URL =
     'https://script.google.com/macros/s/AKfycbwFgg5dGC6O2RB6Zef9LRSdF-IKkTPYTzPi2h9gTG3SXIq1X2u7GFV18qQayMv9nGEf/exec';
 export const USAGE_URL =
     'https://script.google.com/macros/s/AKfycbwZnYhHRTL8z0Ea7MOwBpH6X_U4KBiHKTTqQ5lEm2aL-GcemtK11JIBisT3cAF_y8zC/exec';
+export const PUSH_URL = 'https://gacha-manager-push.rsparkle.workers.dev';
+export const VAPID_PUBLIC_KEY =
+    'BDFOsUBi3hnyiedp4i1hRpmJG0dk9-DWTQszGghmGUnhpzQSwLgki6fmn0ZOZlLhuEAL6RKYQ0ht3bAzPUEnP8A';
 export const REPORT_ORIGINS = ['https://script.google.com', 'https://script.googleusercontent.com'];
 
 export const MISSING_ASSET_RETRY_MS = 6 * 60 * 60 * 1000;

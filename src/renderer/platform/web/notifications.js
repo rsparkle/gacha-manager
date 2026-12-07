@@ -1,4 +1,5 @@
 import appIcon from '../../../assets/icon.png';
+import { NOTIFICATION_TAG } from './reminderStore.js';
 
 const supported = () => typeof Notification !== 'undefined';
 
@@ -27,7 +28,7 @@ export function showNotification({ title, body }) {
     if (!supported() || Notification.permission !== 'granted') return;
 
     try {
-        const notification = new Notification(title, { body, icon: appIcon, tag: 'gacha-manager-deadlines' });
+        const notification = new Notification(title, { body, icon: appIcon, tag: NOTIFICATION_TAG });
 
         notification.onclick = () => {
             window.focus();

@@ -144,8 +144,10 @@ watch(rule, (value) => (reset.value = value), { immediate: true });
     cursor: pointer;
 }
 
-.reset-day:hover {
-    border-color: var(--border-hover);
+@media (hover: hover) {
+    .reset-day:hover {
+        border-color: var(--border-hover);
+    }
 }
 
 .reset-day.selected {

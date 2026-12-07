@@ -2,14 +2,25 @@ import { createAccountService } from '../../../shared/accounts/accountService.js
 import { backupFileName } from '../../../shared/accounts/accountsFile.js';
 import { createDeadlineNotifier } from '../../../shared/deadlineNotifier.js';
 import { createGameDataLoader } from '../../../shared/gameDataLoader.js';
-import { GAME_DATA_REFRESH_MS, USAGE_URL } from '../../../shared/remote.js';
+import { GAME_DATA_REFRESH_MS, USAGE_URL, WEB_ORIGIN } from '../../../shared/remote.js';
 import { createUsagePing } from '../../../shared/usagePing.js';
 import { downloadBlob, downloadTextFile, pickTextFile } from './files.js';
 import { detectHardwareAcceleration } from './graphics.js';
 import { createImageResolver } from './images.js';
 import { ensurePermission, showNotification } from './notifications.js';
+import {
+    PUSH_HINTS,
+    createPushSync,
+    disablePush,
+    enablePush,
+    isPushEnabled,
+    pushStatus,
+    registerServiceWorker,
+} from './push.js';
 import { createPullService } from '../../../shared/pulls/pullService.js';
 import { createItemsLoader } from '../../../shared/pulls/items.js';
+import { computeReminders } from '../../../shared/pushReminders.js';
+import { DEFAULT_SETTINGS, normalizePushNotifications } from '../../../shared/settings.js';
 import {
     KEYS,
     createAccountsStorage,
@@ -22,6 +33,15 @@ import {
 } from './storage.js';
 
 const settings = createSettingsStore();
+const pushSync = createPushSync((now) =>
+    computeReminders({
+        computeGroups: (time) => accounts.computeGroups(time),
+        enabledAccountIds: (key, gameName) => accounts.getAccountIds(key, gameName),
+        ...normalizePushNotifications(settings.get('pushNotifications')),
+        monthlySubCheck: settings.get('monthlySubCheck', DEFAULT_SETTINGS.monthlySubCheck),
+        now,
+    }),
+);
 const gameDataListeners = new Set();
 const externalChangeListeners = new Set();
 
@@ -89,6 +109,8 @@ function reloadFromOtherTab(event) {
 }
 
 async function start() {
+    registerServiceWorker();
+
     const initial = await gameData.load();
 
     accounts = createAccountService({ storage: createAccountsStorage(), settings });
@@ -96,10 +118,13 @@ async function start() {
     const notifier = createDeadlineNotifier({
         computeGroups: (now) => accounts.computeGroups(now),
         enabledAccountIds: (key, gameName) => accounts.getAccountIds(key, gameName),
-        notify: showNotification,
+        notify: (payload) => {
+            if (!isPushEnabled()) showNotification(payload);
+        },
     });
 
     accounts.onChange(notifier.refresh);
+    accounts.onChange(pushSync.schedule);
     accounts.setGameData(gameData.current);
     accounts.syncCalendarMonthlySubs();
 
@@ -113,11 +138,15 @@ async function start() {
         if (document.visibilityState !== 'visible') return;
 
         notifier.refresh();
+        pushSync.schedule();
         gameData.refresh();
         usage.check();
     });
 
-    setInterval(() => gameData.refresh(), GAME_DATA_REFRESH_MS);
+    setInterval(() => {
+        gameData.refresh();
+        pushSync.schedule();
+    }, GAME_DATA_REFRESH_MS);
 
     if (initial.fromCache) gameData.refresh();
 
@@ -125,7 +154,7 @@ async function start() {
 }
 
 function createWebUsagePing() {
-    if (import.meta.env.DEV || !USAGE_URL) return { check: () => {} };
+    if (!USAGE_URL || window.location.origin !== WEB_ORIGIN) return { check: () => {} };
 
     return createUsagePing({
         version: __APP_VERSION__,
@@ -264,6 +293,17 @@ export default {
 
     graphics: {
         hardwareAcceleration: async () => detectHardwareAcceleration(),
+    },
+
+    push: {
+        hints: PUSH_HINTS,
+        status: async () => pushStatus(),
+        enable: async () => {
+            await enablePush();
+            await ready();
+            await pushSync.now();
+        },
+        disable: disablePush,
     },
 
     desktop: null,

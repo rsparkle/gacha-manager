@@ -1,0 +1,26 @@
+{
+    "$schema": "node_modules/wrangler/config-schema.json",
+    "name": "gacha-manager-push",
+    "main": "src/index.js",
+    "compatibility_date": "2026-11-01",
+    "workers_dev": true,
+    "triggers": {
+        "crons": ["* * * * *"],
+    },
+    "vars": {
+        "ALLOWED_ORIGINS": "https://rsparkle.github.io",
+        "VAPID_PUBLIC_KEY": "BDFOsUBi3hnyiedp4i1hRpmJG0dk9-DWTQszGghmGUnhpzQSwLgki6fmn0ZOZlLhuEAL6RKYQ0ht3bAzPUEnP8A",
+        "VAPID_SUBJECT": "https://rsparkle.github.io/gacha-manager/",
+    },
+    "d1_databases": [
+        {
+            "binding": "DB",
+            "database_name": "gacha-manager-push",
+            "database_id": "70589f41-15c3-47e2-9c70-fc681c2f68a3",
+            "migrations_dir": "migrations",
+        },
+    ],
+    "observability": {
+        "enabled": true,
+    },
+}

@@ -16,7 +16,7 @@ Grab the latest installer from [Releases](https://github.com/rsparkle/gacha-mana
 Windows SmartScreen may warn about an unrecognized app since the installer isn't code-signed. Click **More info → Run anyway**.
 
 ## Web Version
-The web version has every feature except Game Detection, which is desktop-only. Use **Settings → Accounts backup** to move account data between browsers or devices, or to and from the desktop app.
+The web version has every feature except Game Detection, which is desktop-only. Use **Settings → Accounts backup** to move account data between browsers or devices, or to and from the desktop app. It can also be installed as an app, which iPhone and iPad need for push notifications.
 
 ## Currently Supported Games
 - Genshin Impact
@@ -38,7 +38,7 @@ The web version has every feature except Game Detection, which is desktop-only. 
 - **Per-Game Task Tracking:** Track dailies, weeklies, events and more for each game.
 - **Multi-Account Support:** You can add as many accounts as you want, each with their own server, UID and label.
 - **Server-Aware Reset Timers:** Each task counts down to its real reset on the account's server, including games whose resets shift with daylight saving time, like NTE.
-- **Notifications:** Optional Windows or browser alerts when unfinished tasks are about to reset or monthly subscriptions about to run out.
+- **Notifications:** Optional Windows or browser alerts when unfinished tasks are about to reset or monthly subscriptions about to run out. The web version can also send push notifications while the site is closed.
 - **Game Detection** *(desktop only)*: Optionally completes your dailies automatically while the game is running.
 
 ### Schedule
@@ -91,6 +91,8 @@ npm run web:build
 
 ## Privacy
 Once a day, the desktop app and the web version send an anonymous count with only the app version and the platform (desktop, web or mobile). There's no ID, account data or anything else that could identify you. It's just how I know if people are using it.
+
+If you turn on push notifications in the web version, a small server gets your browser's notification address and the times of your reminders, nothing else. Your accounts, games and tasks stay on your device.
 
 Everything else stays on your device. Reports are only sent when you submit one.
 

@@ -7,6 +7,7 @@ import {
     serializeUserData,
 } from '../../../shared/accounts/accountsFile.js';
 import { migrateSettings } from '../../../shared/settings.js';
+import { commit, settle } from './idb.js';
 
 const PREFIX = 'gacha-manager:';
 
@@ -17,6 +18,7 @@ export const KEYS = {
     gameTasks: `${PREFIX}game-tasks`,
     independentEvents: `${PREFIX}independent-events`,
     usagePing: `${PREFIX}usage-ping`,
+    push: `${PREFIX}push`,
     items: (abbr) => `${PREFIX}items-${abbr}`,
 };
 
@@ -91,21 +93,16 @@ export function createSettingsStore() {
     };
 }
 
+export function remove(key) {
+    try {
+        localStorage.removeItem(key);
+    } catch (err) {
+        throw storageError(err);
+    }
+}
+
 const DB_NAME = 'gacha-manager';
 const PULLS_STORE = 'pulls';
-
-const settle = (request) =>
-    new Promise((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-    });
-
-const commit = (transaction) =>
-    new Promise((resolve, reject) => {
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-        transaction.onabort = () => reject(transaction.error);
-    });
 
 function openDatabase() {
     const request = indexedDB.open(DB_NAME, 1);

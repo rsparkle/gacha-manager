@@ -3,6 +3,7 @@ import platform from '#platform';
 import { useSettings } from './useSettings.js';
 
 const gameConfig = ref(null);
+const gameTasks = ref(null);
 const independentEvents = ref([]);
 const accountsPerGame = ref([]);
 
@@ -15,10 +16,11 @@ const gamesWithoutAccounts = computed(() =>
 );
 
 async function loadGameData() {
-    const { config, independentEvents: events } = await platform.gameData.load();
+    const { config, tasks, independentEvents: events } = await platform.gameData.load();
 
     independentEvents.value = events ?? [];
     gameConfig.value = config;
+    gameTasks.value = tasks;
 }
 
 async function loadAccounts() {
@@ -105,6 +107,7 @@ async function importAccounts() {
 export function useAccounts() {
     return {
         gameConfig,
+        gameTasks,
         independentEvents,
         accountsPerGame,
         gamesWithAccounts,

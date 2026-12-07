@@ -1,0 +1,13 @@
+{
+    "name": "gacha-manager-push",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "wrangler dev --test-scheduled",
+        "deploy": "wrangler deploy",
+        "keys": "node scripts/vapid-keys.mjs"
+    },
+    "devDependencies": {
+        "wrangler": "^4.171.0"
+    }
+}

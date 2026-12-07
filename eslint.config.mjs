@@ -4,7 +4,7 @@ import globals from 'globals';
 import prettier from 'eslint-config-prettier';
 
 export default [
-    { ignores: ['**/.vite/**', 'out/**', 'dist/**', 'coverage/**'] },
+    { ignores: ['**/.vite/**', '**/.wrangler/**', 'out/**', 'dist/**', 'coverage/**'] },
     js.configs.recommended,
     ...pluginVue.configs['flat/recommended'],
     {
@@ -16,6 +16,14 @@ export default [
     {
         files: ['src/renderer/**/*.{js,vue}', 'src/shared/**/*.js'],
         languageOptions: { globals: { ...globals.browser, __APP_VERSION__: 'readonly' } },
+    },
+    {
+        files: ['src/renderer/platform/web/serviceWorker.js', 'push-worker/src/**/*.js'],
+        languageOptions: { globals: { ...globals.serviceworker } },
+    },
+    {
+        files: ['push-worker/scripts/**/*.mjs'],
+        languageOptions: { globals: { ...globals.node } },
     },
     {
         files: ['forge.config.js'],

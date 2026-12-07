@@ -1,4 +1,5 @@
-import { URGENT_PROGRESS, isUrgent, isMonthlySubUrgent } from './tasks.js';
+import { gameLabel } from './format.js';
+import { isUrgent, isMonthlySubUrgent, urgentAt } from './tasks.js';
 
 const TIMER_BUFFER_MS = 1000;
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
@@ -17,7 +18,7 @@ function describeSubs(entries) {
     return `Monthly subscription running out in ${gameList(entries)}`;
 }
 
-function describe(tasks, subs) {
+export function describeNotification(tasks, subs) {
     if (tasks.length === 0) {
         return { title: 'A monthly subscription is running out!', body: describeSubs(subs) };
     }
@@ -30,6 +31,22 @@ function describe(tasks, subs) {
         title: 'Tasks and subscriptions need your attention!',
         body: `${describeTasks(tasks)}\n${describeSubs(subs)}`,
     };
+}
+
+export function* enabledAccounts(groups, enabledAccountIds, key) {
+    for (const group of groups) {
+        const accountIds = enabledAccountIds(key, group.name);
+
+        for (const account of group.accounts) {
+            if (accountIds.includes(account.id)) yield { group, account };
+        }
+    }
+}
+
+export function* enabledTasks(groups, enabledAccountIds) {
+    for (const { group, account } of enabledAccounts(groups, enabledAccountIds, 'deadlineNotifications')) {
+        for (const task of Object.values(account.tasks).flat()) yield { group, account, task };
+    }
 }
 
 export function createDeadlineNotifier({ computeGroups, enabledAccountIds, notify }) {
@@ -58,42 +75,33 @@ export function createDeadlineNotifier({ computeGroups, enabledAccountIds, notif
         const urgent = [];
         let nextWake = Infinity;
 
-        for (const group of groups) {
-            const gameName = group.displayName ?? group.name;
-            const taskIds = enabledAccountIds('deadlineNotifications', group.name);
-            const subIds = enabledAccountIds('monthlySubNotifications', group.name);
+        for (const { group, account } of enabledAccounts(groups, enabledAccountIds, 'monthlySubNotifications')) {
+            if (!isMonthlySubUrgent(account.monthlySubRemaining)) continue;
 
-            for (const account of group.accounts) {
-                if (subIds.includes(account.id) && isMonthlySubUrgent(account.monthlySubRemaining)) {
-                    urgent.push({
-                        key: `sub:${group.name}:${account.id}:${account.monthlySubRemaining}`,
-                        kind: 'sub',
-                        game: gameName,
-                        end: Infinity,
-                    });
-                }
+            urgent.push({
+                key: `sub:${group.name}:${account.id}:${account.monthlySubRemaining}`,
+                kind: 'sub',
+                game: gameLabel(group),
+                end: Infinity,
+            });
+        }
 
-                if (!taskIds.includes(account.id)) continue;
+        for (const { group, account, task } of enabledTasks(groups, enabledAccountIds)) {
+            if (task.isDisabled && task.startsIn > 0) nextWake = Math.min(nextWake, nowMs + task.startsIn);
+            if (task.isDisabled || !task.duration) continue;
 
-                for (const task of Object.values(account.tasks).flat()) {
-                    if (task.isDisabled && task.startsIn > 0) nextWake = Math.min(nextWake, nowMs + task.startsIn);
-                    if (task.isDisabled || !task.duration) continue;
+            const end = nowMs + task.nextReset;
 
-                    const end = nowMs + task.nextReset;
-                    const urgentAt = end - task.duration + (task.duration * (URGENT_PROGRESS + 1)) / 100;
-
-                    if (!task.isCompleted && isUrgent(task)) {
-                        urgent.push({
-                            key: `task:${group.name}:${account.id}:${task.id}:${end}`,
-                            kind: 'task',
-                            game: gameName,
-                            end,
-                        });
-                        nextWake = Math.min(nextWake, end);
-                    } else {
-                        nextWake = Math.min(nextWake, task.isCompleted ? end : urgentAt);
-                    }
-                }
+            if (!task.isCompleted && isUrgent(task)) {
+                urgent.push({
+                    key: `task:${group.name}:${account.id}:${task.id}:${end}`,
+                    kind: 'task',
+                    game: gameLabel(group),
+                    end,
+                });
+                nextWake = Math.min(nextWake, end);
+            } else {
+                nextWake = Math.min(nextWake, task.isCompleted ? end : urgentAt(end, task.duration));
             }
         }
 
@@ -106,7 +114,7 @@ export function createDeadlineNotifier({ computeGroups, enabledAccountIds, notif
         if (fresh.length > 0) {
             fresh.forEach((entry) => notifiedKeys.add(entry.key));
             notify({
-                ...describe(
+                ...describeNotification(
                     fresh.filter((entry) => entry.kind === 'task'),
                     fresh.filter((entry) => entry.kind === 'sub'),
                 ),

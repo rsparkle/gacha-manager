@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.1] - 2026-12-07
+### Added
+- Push notifications, even with the site closed (web-only). 
+- The web version can be installed as an app. iPhone and iPad need it for push notifications
+### Changed
+- Improved account settings UI 
+### Fixed
+- On touch screens, toggles in settings, schedule filters and task checks no longer stay highlighted after a tap
+
 ## [2.0.0] - 2026-12-06
 ### Added
 - Pulls page

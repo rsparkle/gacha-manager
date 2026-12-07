@@ -1,3 +1,8 @@
+import { CUSTOM_TYPE, KNOWN_TASK_TYPES } from './tasks.js';
+
+export const REMINDER_TYPES = [...KNOWN_TASK_TYPES, CUSTOM_TYPE];
+export const REMINDER_LEADS = ['urgent', 30, 60, 180, 360];
+
 export const DEFAULT_SETTINGS = {
     theme: '',
     server: null,
@@ -5,6 +10,7 @@ export const DEFAULT_SETTINGS = {
     monthlySubCheck: 'calendar',
     deadlineNotifications: {},
     monthlySubNotifications: {},
+    pushNotifications: { lead: 'urgent', types: [...REMINDER_TYPES] },
     automaticDailies: {},
     checkGachaProcesses: false,
     automaticUpdates: false,
@@ -24,4 +30,15 @@ export function migrateSettings(stored) {
 
     const { windowsNotifications, ...rest } = stored;
     return { deadlineNotifications: windowsNotifications, ...rest };
+}
+
+export function normalizePushNotifications(value) {
+    const { lead, types } = DEFAULT_SETTINGS.pushNotifications;
+
+    return {
+        lead: REMINDER_LEADS.includes(value?.lead) ? value.lead : lead,
+        types: Array.isArray(value?.types)
+            ? [...new Set(value.types.filter((type) => typeof type === 'string' && type !== ''))]
+            : [...types],
+    };
 }

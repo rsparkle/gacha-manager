@@ -1,3 +1,7 @@
+export const KNOWN_TASK_TYPES = ['Daily', 'Weekly', 'Endgame', 'Event', 'Seasonal'];
+
+export const CUSTOM_TYPE = 'Custom';
+
 export const URGENT_PROGRESS = 80;
 
 export const MONTHLY_SUB_URGENT_DAYS = 5;
@@ -10,6 +14,10 @@ export function taskProgress(task) {
 
 export function isUrgent(task) {
     return taskProgress(task) > URGENT_PROGRESS;
+}
+
+export function urgentAt(end, duration) {
+    return end - duration + (duration * (URGENT_PROGRESS + 1)) / 100;
 }
 
 export function isMonthlySubUrgent(remaining) {

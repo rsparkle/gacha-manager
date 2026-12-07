@@ -66,6 +66,8 @@ export default {
         hardwareAcceleration: () => call('getHardwareAcceleration'),
     },
 
+    push: null,
+
     desktop: {
         hideToTray: () => api.hideToTray(),
         setTitleBarColors: (colors) => api.setTitleBarColors(colors),

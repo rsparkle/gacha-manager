@@ -135,8 +135,10 @@
     transition: background-color 120ms ease;
 }
 
-.nikki .task:hover .task-check::before {
-    background: var(--accent-hover);
+@media (hover: hover) {
+    .nikki .task:hover .task-check::before {
+        background: var(--accent-hover);
+    }
 }
 
 .nikki .task.done .task-check::before {
