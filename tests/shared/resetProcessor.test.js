@@ -389,6 +389,68 @@ describe('window', () => {
     });
 });
 
+describe('patch overrides', () => {
+    const maintenanceWindow = {
+        kind: 'window',
+        startDate: 'patchStart',
+        endDate: 'patchEnd',
+        startTime: 'maintenanceEnd',
+        endTime: 'maintenanceStart',
+    };
+    const maintenance = (start, duration) => ({ overrides: { maintenance: { first_phase: { start, duration } } } });
+
+    it('maintenance at patch start follows that patch', () => {
+        expect(
+            evaluate(
+                single(maintenanceWindow, { current: maintenance('08:00', '01:00') }),
+                'task',
+                '2026-10-28T12:00:00Z',
+            ),
+        ).toMatchObject({
+            last: '2026-10-07T01:00:00.000Z',
+            next: '2026-11-17T22:00:00.000Z',
+        });
+    });
+
+    it('maintenance at patch end follows the next patch', () => {
+        expect(
+            evaluate(
+                single(maintenanceWindow, { next: maintenance('04:00', '07:00') }),
+                'task',
+                '2026-10-28T12:00:00Z',
+            ),
+        ).toMatchObject({
+            last: '2026-10-07T03:00:00.000Z',
+            next: '2026-11-17T20:00:00.000Z',
+        });
+    });
+
+    it('second phase time follows that patch', () => {
+        const ctx = single(
+            { kind: 'window', startDate: 'secondPhase', endDate: 'patchEnd', startTime: 'secondPhase' },
+            { current: { overrides: { second_phase: { time: '20:00' } } } },
+        );
+
+        expect(evaluate(ctx, 'task', '2026-10-28T12:00:00Z').last).toBe('2026-10-27T12:00:00.000Z');
+    });
+
+    it('maintenance banner uses the next patch maintenance', () => {
+        const { processor } = single({ kind: 'daily' }, { next: maintenance('04:00', '07:00') });
+        const [group] = processor.computeTaskResetData(
+            [{ name: 'Test', accounts: [] }],
+            new Date('2026-11-17T12:00:00Z'),
+        );
+
+        expect(group.maintenance).toEqual({ type: 'maintenance_upcoming', time: 8 * HOUR });
+    });
+
+    it('rejects an invalid override', () => {
+        expect(() => single({ kind: 'daily' }, { next: maintenance('25:00', '05:00') })).toThrow(
+            'Invalid Test 1.2 maintenance.first_phase.start',
+        );
+    });
+});
+
 describe('completion', () => {
     const daily = () => single({ kind: 'daily' });
     const now = '2026-10-25T12:00:00Z';

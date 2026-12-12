@@ -1,4 +1,4 @@
-import { currentPatchIndex, maintenanceMinutes, patchStartDate } from './patches.js';
+import { currentPatchIndex, maintenanceMinutes, patchSettings, patchStartDate } from './patches.js';
 import { zonedInstant } from './serverTime.js';
 
 export function getLiveVersion(game, now = new Date()) {
@@ -8,7 +8,7 @@ export function getLiveVersion(game, now = new Date()) {
 
     if (!current) return null;
 
-    const minutes = maintenanceMinutes(game);
+    const minutes = maintenanceMinutes(patchSettings(game, current));
 
     if (!minutes) return current.version;
 

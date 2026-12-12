@@ -162,3 +162,30 @@ describe('refresh', () => {
         expect(fetch).toHaveBeenCalledTimes(3);
     });
 });
+
+describe('refreshIfStale', () => {
+    it('refreshes when never checked', async () => {
+        const { loader } = createLoader(valid);
+        await loader.load();
+
+        await loader.refreshIfStale(1000);
+
+        expect(fetch).toHaveBeenCalledTimes(3);
+    });
+
+    it('skips a recent check and refreshes once it is stale', async () => {
+        vi.useFakeTimers();
+        const { loader } = createLoader(valid);
+        await loader.load();
+        await loader.refresh();
+
+        await loader.refreshIfStale(1000);
+        expect(fetch).toHaveBeenCalledTimes(3);
+
+        vi.advanceTimersByTime(1000);
+        await loader.refreshIfStale(1000);
+        expect(fetch).toHaveBeenCalledTimes(6);
+
+        vi.useRealTimers();
+    });
+});

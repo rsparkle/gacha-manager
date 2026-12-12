@@ -20,11 +20,13 @@ import { createGameDataLoader } from '../shared/gameDataLoader.js';
 import { DEFAULT_SETTINGS, migrateSettings } from '../shared/settings.js';
 import { createUsagePing } from '../shared/usagePing.js';
 import {
+    FOCUS_REFRESH_MS,
     GAME_DATA_REFRESH_MS,
     RELEASES_URL,
     STATUS_URL,
     USAGE_URL,
     assetUrl,
+    createConditionalFetch,
     encodePath,
     fetchJson,
 } from '../shared/remote.js';
@@ -177,7 +179,10 @@ async function writeJson(file, data) {
     await fs.rename(tempFile, file);
 }
 
+const fetchGameDataFile = createConditionalFetch();
+
 const gameData = createGameDataLoader({
+    readSource: (relativePath) => fetchGameDataFile(assetUrl(relativePath)),
     readCache: async () => {
         const [config, tasks, independentEvents] = await Promise.all([
             readJson(CONFIG_CACHE),
@@ -717,6 +722,8 @@ const createMainWindow = ({ minimized = false } = {}) => {
     for (const event of ['show', 'maximize', 'unmaximize', 'restore']) {
         mainWindow.on(event, applyTitleBarColors);
     }
+
+    mainWindow.on('focus', () => gameData.refreshIfStale(FOCUS_REFRESH_MS));
 
     mainWindow.on('closed', () => {
         mainWindow = null;

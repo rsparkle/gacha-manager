@@ -33,7 +33,7 @@ async function loadSettings() {
     settings.value = loaded;
 }
 
-loadSettings();
+const settingsReady = loadSettings();
 
 export function useSettings() {
     async function saveSettings(silent = false, nextSettings = settings.value) {
@@ -67,5 +67,14 @@ export function useSettings() {
         if (map[gameId].length === 0) delete map[gameId];
     }
 
-    return { settings, showSettings, settingsFocus, openSettings, saveSettings, loadSettings, toggleSetting };
+    return {
+        settings,
+        settingsReady,
+        showSettings,
+        settingsFocus,
+        openSettings,
+        saveSettings,
+        loadSettings,
+        toggleSetting,
+    };
 }

@@ -20,8 +20,11 @@ export function createGameDataLoader({
     let current = null;
     let rejected = null;
     let refreshing = null;
+    let checkedAt = 0;
 
     async function fetchRemote() {
+        checkedAt = Date.now();
+
         const [config, tasks, independentEvents] = await Promise.all([
             readSource(GAME_CONFIG_PATH),
             readSource(GAME_TASKS_PATH),
@@ -106,9 +109,16 @@ export function createGameDataLoader({
         return refreshing;
     }
 
+    function refreshIfStale(maxAgeMs) {
+        if (Date.now() - checkedAt < maxAgeMs) return refreshing ?? Promise.resolve();
+
+        return refresh();
+    }
+
     return {
         load,
         refresh,
+        refreshIfStale,
         get current() {
             return current;
         },

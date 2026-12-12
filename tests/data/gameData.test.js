@@ -209,7 +209,7 @@ describe(`game data from ${source}`, () => {
 
                     if (!isDated(patch)) {
                         expect(
-                            Object.keys(patch).filter((field) => !['phase_characters', 'show_patch'].includes(field)),
+                            Object.keys(patch).filter((field) => !['phase_characters', 'show_patch', 'overrides'].includes(field)),
                             key,
                         ).toEqual(['version']);
 

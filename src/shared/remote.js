@@ -18,6 +18,7 @@ export const REPORT_ORIGINS = ['https://script.google.com', 'https://script.goog
 export const MISSING_ASSET_RETRY_MS = 6 * 60 * 60 * 1000;
 export const NETWORK_RETRY_MS = 60 * 1000;
 export const GAME_DATA_REFRESH_MS = 6 * 60 * 60 * 1000;
+export const FOCUS_REFRESH_MS = 15 * 60 * 1000;
 
 export function encodePath(relativePath) {
     return relativePath.split('/').map(encodeURIComponent).join('/');
@@ -46,6 +47,35 @@ export function fetchJson(url) {
 
         return response.json();
     });
+}
+
+export function createConditionalFetch() {
+    const cache = new Map();
+
+    return (url) => {
+        const cached = cache.get(url);
+
+        return fetchWithTimeout(
+            url,
+            5000,
+            async (response) => {
+                if (response.status === 304 && cached) return cached.data;
+
+                if (!response.ok) {
+                    throw new Error(`Request failed with status ${response.status}`);
+                }
+
+                const data = await response.json();
+                const etag = response.headers.get('etag');
+
+                if (etag) cache.set(url, { etag, data });
+                else cache.delete(url);
+
+                return data;
+            },
+            cached ? { headers: { 'If-None-Match': cached.etag } } : {},
+        );
+    };
 }
 
 export function postUsage(body) {

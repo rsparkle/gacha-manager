@@ -118,14 +118,14 @@ const onClick = (event) => {
 }
 
 .confirm-btn--danger {
-    background: color-mix(in srgb, var(--danger) 7%, transparent);
-    border: 1px solid color-mix(in srgb, var(--danger) 18%, transparent);
-    color: color-mix(in srgb, var(--danger) 55%, transparent);
+    background: color-mix(in srgb, var(--danger) 10%, var(--panel));
+    border: 1px solid color-mix(in srgb, var(--danger) 55%, var(--panel));
+    color: var(--danger);
 }
 
 .confirm-btn--danger:hover {
-    background: color-mix(in srgb, var(--danger) 14%, transparent);
-    border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+    background: color-mix(in srgb, var(--danger) 22%, var(--panel));
+    border-color: var(--danger);
     color: var(--danger);
 }
 </style>

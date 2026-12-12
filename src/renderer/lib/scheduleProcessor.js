@@ -1,6 +1,5 @@
 import {
     DAY,
-    compileGameClock,
     isDateOnly,
     localDate,
     parseClock,
@@ -14,7 +13,9 @@ import {
     isDated,
     patchEndDate,
     patchSecondPhaseDate,
+    patchSettings,
     patchStartDate,
+    settingsClock,
 } from '../../shared/patches.js';
 import { slugify } from '../../shared/format.js';
 
@@ -28,7 +29,7 @@ const CLOCK = /^\d{2}:\d{2}$/;
 
 export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
     const CLOCKS = Object.fromEntries(
-        Object.entries(GAME_CONFIG).map(([game, data]) => [game, compileGameClock(game, data)]),
+        Object.entries(GAME_CONFIG).map(([game, data]) => [game, settingsClock(game, data)]),
     );
 
     function defaultImg(game) {
@@ -58,16 +59,19 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
     function buildTimeline(game, gameData, clock, server, now) {
         const globalAt = (dateKey, minutes) => zonedInstant(dateKey, minutes, clock.globalOffset);
 
-        const openAt = (dateKey) =>
+        const settingsOf = (patch) => patchSettings(gameData, patch);
+        const clockOf = (patch) => settingsClock(game, settingsOf(patch));
+
+        const openAt = (dateKey, patchClock) =>
             globalAt(
                 dateKey,
-                clock.maintenance.first_phase.startMinutes + clock.maintenance.first_phase.durationMinutes,
+                patchClock.maintenance.first_phase.startMinutes + patchClock.maintenance.first_phase.durationMinutes,
             );
 
-        const secondPhaseAt = (dateKey) => {
-            const zone = clock.secondPhase.scope === 'server' ? clock.servers[server].zone : clock.globalOffset;
+        const secondPhaseAt = (dateKey, patchClock) => {
+            const zone = patchClock.secondPhase.scope === 'server' ? clock.servers[server].zone : clock.globalOffset;
 
-            return zonedInstant(dateKey, clock.secondPhase.minutes, zone);
+            return zonedInstant(dateKey, patchClock.secondPhase.minutes, zone);
         };
 
         const patches = gameData.patches;
@@ -94,17 +98,23 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
 
             const start = patchStartDate(patch);
             const second = patchSecondPhaseDate(patch);
+            const successor = patches[index + 1] ?? null;
+            const patchClock = clockOf(patch);
 
             entries.push({
                 index,
                 patch,
-                successor: patches[index + 1] ?? null,
+                successor,
+                settings: settingsOf(patch),
+                clock: patchClock,
+                successorSettings: successor && settingsOf(successor),
+                successorClock: successor && clockOf(successor),
                 relation: Math.sign(index - current),
                 start,
                 second,
                 end: patchEndDate(patch),
-                open: openAt(start),
-                secondPhase: secondPhaseAt(second),
+                open: openAt(start, patchClock),
+                secondPhase: secondPhaseAt(second, patchClock),
                 startConfirmed,
                 imgs: imgsFor(patch.version, index),
             });
@@ -117,7 +127,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                 ? {
                       index: last.index + 1,
                       patch: following,
-                      open: openAt(last.end),
+                      open: openAt(last.end, clockOf(following)),
                       startConfirmed: last.startConfirmed && Boolean(last.patch.is_version_duration_confirmed),
                       imgs: imgsFor(following.version, last.index + 1),
                   }
@@ -141,28 +151,29 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         return anchorDate;
     }
 
-    function livestreamKeyFor(gameData, entry) {
-        const override = entry.patch.livestream_date;
+    function livestreamKeyFor(entry) {
+        const settings = entry.successorSettings;
+        const override = settings.livestream.date;
 
-        if (!gameData.livestream.is_predictable && !override) return null;
+        if (!settings.livestream.is_predictable && !override) return null;
 
-        const anchor = gameData.livestream.schedule === 'hoyo' ? entry.second : entry.start;
+        const anchor = settings.livestream.schedule === 'hoyo' ? entry.second : entry.start;
         const overrideKey =
             override && !isDateOnly(override)
-                ? toDateKey(localDate(new Date(override), gameData.global_utc_offset))
+                ? toDateKey(localDate(new Date(override), settings.global_utc_offset))
                 : override;
 
-        return getLivestreamDateKey(gameData, anchor, overrideKey);
+        return getLivestreamDateKey(settings, anchor, overrideKey);
     }
 
-    function buildCharacterTrailers(game, gameData, clock, timeline) {
+    function buildCharacterTrailers(game, gameData, timeline) {
         if (!gameData.character_trailer) return {};
 
         const { globalAt } = timeline;
         const characterTrailers = {};
 
         for (const entry of timeline.entries) {
-            const { patch } = entry;
+            const { patch, settings, clock } = entry;
             const phases = [
                 { phaseKey: 'phase1', date: entry.start, characters: getPhaseCharacters(patch, '1') },
                 { phaseKey: 'phase2', date: entry.second, characters: getPhaseCharacters(patch, '2') },
@@ -188,7 +199,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                 for (const group of groups) {
                     const label = `${formatCharacterLabel(group.characters)} Trailer`;
                     const rumored = label.includes('?');
-                    const dateKey = shiftDate(date, -gameData.character_trailer.distance - group.daysBefore);
+                    const dateKey = shiftDate(date, -settings.character_trailer.distance - group.daysBefore);
 
                     characterTrailers[`v${patch.version}_trailer_${group.key}`] = {
                         date: globalAt(dateKey, clock.trailerMinutes),
@@ -303,7 +314,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
             const confirmed = patch.special_phase_confirmed ?? true;
 
             for (const [index, { date, characters }] of (patch.special_phases ?? []).entries()) {
-                const phaseDate = timeline.secondPhaseAt(date);
+                const phaseDate = timeline.secondPhaseAt(date, entry.clock);
                 const baseKey = `v${patch.version}_specialPhase${index + 1}`;
                 const title = `${gameData.abbr} ${patch.version} Special Phase`;
 
@@ -337,19 +348,22 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         return specialEvents;
     }
 
-    function buildPatchTrailers(game, gameData, clock, timeline) {
+    function buildPatchTrailers(game, gameData, timeline) {
         if (!gameData.patch_trailer_distance) return {};
 
         const trailers = {};
 
         for (const entry of timeline.entries) {
-            const { patch, successor } = entry;
+            const { successor, successorSettings, successorClock } = entry;
 
-            if (!isDated(successor)) continue;
-            if (gameData.livestream.is_predictable || patch.livestream_date) continue;
+            if (!isDated(successor) || !successorSettings.patch_trailer_distance) continue;
+            if (successorSettings.livestream.is_predictable || successorSettings.livestream.date) continue;
 
             trailers[`v${successor.version}_patchTrailer`] = {
-                date: timeline.globalAt(shiftDate(entry.end, -gameData.patch_trailer_distance), clock.trailerMinutes),
+                date: timeline.globalAt(
+                    shiftDate(entry.end, -successorSettings.patch_trailer_distance),
+                    successorClock.trailerMinutes,
+                ),
                 type: 'trailer',
                 portrait: false,
                 label: `${gameData.abbr} ${successor.version} Trailer`,
@@ -362,22 +376,23 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         return trailers;
     }
 
-    function buildDripMarketing(game, gameData, clock, timeline) {
+    function buildDripMarketing(game, gameData, timeline) {
         if (!gameData.drip) return {};
 
         const { globalAt } = timeline;
-        const { anchor, distance, week_start_rule, same_day, confirmed } = gameData.drip;
         const dripMarketingDates = {};
 
         for (const entry of timeline.entries) {
-            const { successor } = entry;
+            const { successor, successorSettings, successorClock } = entry;
 
             if (!successor) continue;
+
+            const { anchor, distance, week_start_rule, same_day, confirmed } = successorSettings.drip;
 
             const anchorDate = {
                 patch: entry.start,
                 secondPhase: entry.second,
-                livestream: livestreamKeyFor(gameData, entry),
+                livestream: livestreamKeyFor(entry),
             }[anchor];
 
             if (!anchorDate) continue;
@@ -392,7 +407,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
 
             for (let dayOffset = 0; dayOffset < (same_day ? 1 : 2); dayOffset++) {
                 dripMarketingDates[`v${successor.version}_drip_day${dayOffset + 1}`] = {
-                    date: globalAt(shiftDate(base, dayOffset), clock.dripMinutes),
+                    date: globalAt(shiftDate(base, dayOffset), successorClock.dripMinutes),
                     type: 'drip',
                     portrait: false,
                     label: `${gameData.abbr} ${successor.version} 5★ Drip Marketing`,
@@ -406,27 +421,28 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         return dripMarketingDates;
     }
 
-    function buildLivestreamEvents(game, gameData, clock, timeline) {
+    function buildLivestreamEvents(game, gameData, timeline) {
         const now = timeline.now.getTime();
         const livestreamEvents = {};
 
         for (const entry of timeline.entries) {
-            const { patch, successor, relation, startConfirmed } = entry;
+            const { patch, successor, successorSettings, successorClock, relation, startConfirmed } = entry;
 
             if (!successor) continue;
 
-            const dateKey = livestreamKeyFor(gameData, entry);
+            const dateKey = livestreamKeyFor(entry);
 
             if (!dateKey) continue;
 
-            const hasDate = Boolean(patch.livestream_date);
+            const exactDate = successorSettings.livestream.date;
+            const hasDate = Boolean(exactDate);
 
             if (relation > 0 && !hasDate && !(startConfirmed && patch.is_version_duration_confirmed)) continue;
 
             const date =
-                hasDate && !isDateOnly(patch.livestream_date)
-                    ? new Date(patch.livestream_date)
-                    : zonedInstant(dateKey, clock.livestreamMinutes, clock.globalOffset);
+                hasDate && !isDateOnly(exactDate)
+                    ? new Date(exactDate)
+                    : timeline.globalAt(dateKey, successorClock.livestreamMinutes);
             const label = `${gameData.abbr} ${successor.version} Livestream`;
 
             livestreamEvents[`v${successor.version}_livestream`] = {
@@ -459,15 +475,15 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         }
 
         const timeline = buildTimeline(game, gameData, clock, server, now);
-        const livestreams = buildLivestreamEvents(game, gameData, clock, timeline);
+        const livestreams = buildLivestreamEvents(game, gameData, timeline);
 
         return {
-            ...currentOnward(buildCharacterTrailers(game, gameData, clock, timeline), timeline),
-            ...currentOnward(buildPatchTrailers(game, gameData, clock, timeline), timeline),
+            ...currentOnward(buildCharacterTrailers(game, gameData, timeline), timeline),
+            ...currentOnward(buildPatchTrailers(game, gameData, timeline), timeline),
             ...buildPhaseReleaseEvents(game, gameData, timeline),
             ...buildUpcomingRelease(game, gameData, timeline),
             ...buildSpecialPhaseEvents(game, gameData, timeline),
-            ...currentOnward(buildDripMarketing(game, gameData, clock, timeline), timeline),
+            ...currentOnward(buildDripMarketing(game, gameData, timeline), timeline),
             ...(previousLivestreams ? livestreams : currentOnward(livestreams, timeline)),
         };
     }

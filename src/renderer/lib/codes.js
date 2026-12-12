@@ -13,16 +13,30 @@ export const currentCodes = (gameConfig, now = Date.now()) =>
             .filter(([, codes]) => codes.length > 0),
     );
 
+export const markGameCodesSeen = (gameConfig, seenCodes, name, now = Date.now()) => {
+    const current = currentCodes(gameConfig, now);
+    const seen = { ...(seenCodes ?? {}), [name]: current[name] ?? [] };
+
+    return Object.fromEntries(
+        Object.entries(seen)
+            .map(([game, codes]) => [game, codes.filter((code) => current[game]?.includes(code))])
+            .filter(([, codes]) => codes.length > 0),
+    );
+};
+
 export const accountServers = (accounts) => [...new Set(accounts.map((account) => account.server).filter(Boolean))];
 
 export const isServerMismatch = (entry, servers) =>
     entry.servers?.length > 0 && servers.length > 0 && !servers.some((server) => entry.servers.includes(server));
 
-export const hasUnseenCodes = (gameConfig, seenCodes, games, now = Date.now()) =>
-    games.some((game) => {
-        const servers = accountServers(game.accounts);
+export const hasUnseenGameCodes = (codes, servers, seen) =>
+    codes.some((entry) => !isServerMismatch(entry, servers) && !seen?.includes(entry.code));
 
-        return activeCodes(gameConfig?.[game.name], now).some(
-            (entry) => !isServerMismatch(entry, servers) && !seenCodes?.[game.name]?.includes(entry.code),
-        );
-    });
+export const hasUnseenCodes = (gameConfig, seenCodes, games, now = Date.now()) =>
+    games.some((game) =>
+        hasUnseenGameCodes(
+            activeCodes(gameConfig?.[game.name], now),
+            accountServers(game.accounts),
+            seenCodes?.[game.name],
+        ),
+    );

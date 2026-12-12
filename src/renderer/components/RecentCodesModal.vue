@@ -23,6 +23,7 @@
                         >
                             <img v-if="icons[tab.name]" class="codes-tab-icon" :src="icons[tab.name]" :alt="tab.abbr" />
                             <span v-else class="codes-tab-fallback">{{ tab.abbr }}</span>
+                            <span v-if="tab.unseen" class="urgent-orb" />
                         </button>
                     </template>
                 </nav>
@@ -144,7 +145,13 @@ import ReportFlag from './ReportFlag.vue';
 import { useAccounts } from '../composables/useAccounts.js';
 import { useNotification } from '../composables/useNotification.js';
 import { useSettings } from '../composables/useSettings.js';
-import { accountServers, activeCodes as activeCodesAt, currentCodes, isServerMismatch } from '../lib/codes.js';
+import {
+    accountServers,
+    activeCodes as activeCodesAt,
+    hasUnseenGameCodes,
+    isServerMismatch,
+    markGameCodesSeen,
+} from '../lib/codes.js';
 import { formatCountdown, slugify } from '../../shared/format.js';
 
 const SOON_MS = 86_400_000;
@@ -169,10 +176,10 @@ let copiedTimeout;
 
 const activeCodes = (config) => activeCodesAt(config, now.value);
 
-const markCodesSeen = () => {
-    if (!gameConfig.value) return;
+const markCodesSeen = (name) => {
+    if (!gameConfig.value || !name) return;
 
-    const seenCodes = currentCodes(gameConfig.value, now.value);
+    const seenCodes = markGameCodesSeen(gameConfig.value, settings.value.seenCodes, name, now.value);
 
     if (JSON.stringify(seenCodes) === JSON.stringify(settings.value.seenCodes ?? {})) return;
 
@@ -188,14 +195,21 @@ const isMismatch = (tab, entry) => isServerMismatch(entry, tab.servers);
 
 const games = computed(() =>
     Object.entries(gameConfig.value ?? {})
-        .map(([name, config]) => ({
-            name,
-            abbr: config.abbr ?? name,
-            color: config.color ?? 'var(--accent)',
-            codes: activeCodes(config),
-            tracked: gamesWithAccounts.value.includes(name),
-            servers: serversByGame.value[name] ?? [],
-        }))
+        .map(([name, config]) => {
+            const codes = activeCodes(config);
+            const tracked = gamesWithAccounts.value.includes(name);
+            const servers = serversByGame.value[name] ?? [];
+
+            return {
+                name,
+                abbr: config.abbr ?? name,
+                color: config.color ?? 'var(--accent)',
+                codes,
+                tracked,
+                servers,
+                unseen: tracked && hasUnseenGameCodes(codes, servers, settings.value.seenCodes?.[name]),
+            };
+        })
         .sort((a, b) => b.tracked - a.tracked),
 );
 
@@ -221,12 +235,13 @@ watch(
     (open) => {
         if (open) {
             now.value = Date.now();
-            selectedGame.value = games.value.some((game) => game.name === props.game)
-                ? props.game
-                : games.value[0]?.name;
+            const current = games.value.find((game) => game.name === props.game);
+            selectedGame.value = (
+                current?.unseen ? current : (games.value.find((game) => game.unseen) ?? current ?? games.value[0])
+            )?.name;
             document.addEventListener('keydown', onKeydown);
             loadIcons();
-            markCodesSeen();
+            markCodesSeen(selectedGame.value);
         } else {
             document.removeEventListener('keydown', onKeydown);
         }
@@ -234,8 +249,9 @@ watch(
     { immediate: true },
 );
 
-watch(selectedGame, () => {
+watch(selectedGame, (game) => {
     if (body.value) body.value.scrollTop = 0;
+    if (props.open) markCodesSeen(game);
 });
 
 onUnmounted(() => {
@@ -328,6 +344,7 @@ const copyCode = async (code) => {
 }
 
 .codes-tab {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -384,6 +401,19 @@ const copyCode = async (code) => {
 
 .codes-tab.active {
     border-bottom-color: var(--game-color);
+}
+
+.codes-tab .urgent-orb {
+    position: absolute;
+    top: 5px;
+    right: 3px;
+    box-shadow:
+        0 0 0 2px var(--bg),
+        0 0 6px var(--orb, var(--urgent));
+}
+
+.codes-tab .urgent-orb::before {
+    display: none;
 }
 
 .codes-tab.active .codes-tab-icon {

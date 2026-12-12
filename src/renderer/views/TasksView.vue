@@ -3,6 +3,21 @@
         <GameList :games="trackedGames" :game-key="selectedGame?.name" @select="selectGame">
             <template #badge="{ game }">
                 <span v-if="hasUrgentTasks(game.name)" class="urgent-orb" />
+                <span v-else-if="isGameComplete(game.name)" class="done-check" role="img" aria-label="All tasks done">
+                    <svg
+                        width="10"
+                        height="10"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="4"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M5 12.5l4.5 4.5L19 7.5" />
+                    </svg>
+                </span>
             </template>
             <template #footer>
                 <AddGameButton :games="missingGames" @pick="addGame">
@@ -668,6 +683,17 @@ const hasUrgentTasks = (gameName) =>
                 .flat()
                 .some((task) => !task.isCompleted && isUrgent(task)),
         ) ?? false;
+
+const isGameComplete = (gameName) =>
+    accountsPerGame.value
+        .find((g) => g.name === gameName)
+        ?.accounts.every((account) => {
+            const active = Object.values(account.tasks)
+                .flat()
+                .filter((task) => !task.isDisabled);
+
+            return active.length > 0 && active.every((task) => task.isCompleted);
+        }) ?? false;
 
 watch([selectedGameName, selectedAccountId], () => {
     uidEdit.cancel();

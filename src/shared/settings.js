@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS = {
     shareCardPity: 30,
     galaxyAnimation: null,
     seenCodes: {},
+    lastView: 'tasks',
 };
 
 export function migrateSettings(stored) {

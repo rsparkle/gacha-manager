@@ -89,14 +89,15 @@
                                 <span class="settings-row-title">Push notifications</span>
                                 <small>Get task reminders on this device, even when Gacha Manager is closed</small>
                             </div>
-                            <label class="toggle">
+                            <label class="toggle" :class="{ busy: pushBusy }">
                                 <input
                                     type="checkbox"
                                     :checked="pushStatus === 'on'"
                                     :disabled="pushBusy || !pushAvailable"
                                     @click.prevent="togglePush"
                                 />
-                                <span class="toggle-box">
+                                <span v-if="pushBusy" class="push-spinner" aria-hidden="true"></span>
+                                <span v-else class="toggle-box">
                                     <svg class="toggle-check" viewBox="0 0 16 16" width="10" height="10">
                                         <path
                                             d="M2 8.5L6 12L14 3"
@@ -376,12 +377,12 @@
                                                         type="button"
                                                         class="sub-days sub-days-value"
                                                         :class="{
-                                                            urgent: isMonthlySubUrgent(subDaysOf(game, account)),
+                                                            urgent: isMonthlySubUrgent(savedSubDays(account)),
                                                         }"
                                                         title="Monthly sub days left, click to edit"
                                                         @click="subEdit.start(subKey(game, account))"
                                                     >
-                                                        {{ subDaysOf(game, account) }}
+                                                        {{ savedSubDays(account) }}
                                                     </button>
                                                 </span>
                                             </span>
@@ -448,7 +449,6 @@ const pushAvailable = computed(() => pushStatus.value === 'on' || pushStatus.val
 const pushHint = computed(() => push?.hints[pushStatus.value]);
 const pushTypes = computed(() => reminderTypes(gameTasks.value));
 const draft = ref(null);
-const subDrafts = ref({});
 const highlighted = ref(null);
 const scheduleGamesSection = ref(null);
 const gameIcons = reactive({});
@@ -484,8 +484,6 @@ const subKey = (game, account) => `${game.name}:${account.id}`;
 
 const savedSubDays = (account) => Number(account.monthlySubRemaining ?? 0);
 
-const subDaysOf = (game, account) => subDrafts.value[subKey(game, account)] ?? savedSubDays(account);
-
 const trackedGames = computed(() => accountsPerGame.value.filter((game) => game.accounts.length > 0));
 
 const subAccounts = computed(() =>
@@ -495,12 +493,8 @@ const subAccounts = computed(() =>
 );
 
 const subEdit = useInlineEdit({
-    read: (key) => {
-        const { game, account } = subAccounts.value.find((item) => item.key === key);
-
-        return subDaysOf(game, account);
-    },
-    save: (raw, key) => {
+    read: (key) => savedSubDays(subAccounts.value.find((item) => item.key === key).account),
+    save: async (raw, key) => {
         const days = Number(raw);
 
         if (!Number.isInteger(days) || days < 0) {
@@ -508,33 +502,28 @@ const subEdit = useInlineEdit({
             return false;
         }
 
-        subDrafts.value[key] = days;
+        const { game, account } = subAccounts.value.find((item) => item.key === key);
 
-        return true;
+        if (days === savedSubDays(account)) return true;
+
+        try {
+            await updateAccount(game.name, account.id, { monthlySubRemaining: days });
+            return true;
+        } catch (err) {
+            createNotification('error', `Error: ${err.message}`, 2500);
+            return false;
+        }
     },
 });
 
-const hasSubDays = (game, account) => subDaysOf(game, account) > 0 || subEdit.isEditing(subKey(game, account));
+const hasSubDays = (game, account) => savedSubDays(account) > 0 || subEdit.isEditing(subKey(game, account));
 
 const isSubOn = (game, account) => draft.value.monthlySubNotifications[game.name]?.includes(account.id);
 
 const anySubDays = computed(() => subAccounts.value.some(({ game, account }) => hasSubDays(game, account)));
 
-const saveSubDays = async () => {
-    const changed = subAccounts.value.filter(
-        ({ account, key }) => key in subDrafts.value && subDrafts.value[key] !== savedSubDays(account),
-    );
-
-    for (const { game, account, key } of changed) {
-        await updateAccount(game.name, account.id, { monthlySubRemaining: subDrafts.value[key] });
-    }
-
-    subDrafts.value = {};
-};
-
 const resetDraft = () => {
     draft.value = JSON.parse(JSON.stringify(settings.value));
-    subDrafts.value = {};
     subEdit.cancel();
 };
 
@@ -587,13 +576,6 @@ const closeSettings = () => {
 };
 
 const saveChanges = async () => {
-    try {
-        await saveSubDays();
-    } catch (err) {
-        createNotification('error', `Error: ${err.message}`, 2500);
-        return;
-    }
-
     const accelerationChanged = draft.value.hardwareAcceleration !== settings.value.hardwareAcceleration;
     const response = await saveSettings(false, draft.value);
 
@@ -864,6 +846,28 @@ const importBackup = async () => {
 .toggle:has(input:disabled) {
     opacity: 0.45;
     cursor: not-allowed;
+}
+
+.toggle.busy:has(input:disabled) {
+    opacity: 1;
+    cursor: progress;
+}
+
+.push-spinner {
+    width: 16px;
+    height: 16px;
+    margin: 2px;
+    box-sizing: border-box;
+    border: 2px solid var(--border-hover);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: push-spin 700ms linear infinite;
+}
+
+@keyframes push-spin {
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .push-hint {

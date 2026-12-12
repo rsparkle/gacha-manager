@@ -53,34 +53,82 @@
       },
       {
         "id": "gi-main-event",
-        "label": "Silverwing in Pursuit of the Moon",
+        "label": "The Grand Defense: Defy the Unjust Judgment",
         "type": "Event",
         "reset": {
           "kind": "window",
-          "startDate": "2026-09-24",
-          "endDate": "2026-10-12"
+          "startDate": "patchStart",
+          "endDate": "patchEnd",
+          "startTime": "maintenanceEnd",
+          "endTime": "maintenanceStart"
         }
       },
       {
         "id": "gi-side-event-1",
-        "label": "Predictive Victory Dynamics",
+        "label": "Stress Block Smashing Project",
         "type": "Event",
         "reset": {
           "kind": "window",
-          "startDate": "2026-10-12",
-          "endDate": "2026-10-20",
-          "startTime": "10:00@global",
-          "endTime": "09:59@global"
+          "startDate": "2026-11-20",
+          "endDate": "2026-11-30"
         }
       },
       {
         "id": "gi-side-event-2",
-        "label": "Carefree Snowball Fight",
+        "label": "Frames of Fierce Splendor",
         "type": "Event",
         "reset": {
           "kind": "window",
-          "startDate": "2026-10-21",
-          "endDate": "2026-11-02"
+          "startDate": "2026-11-27",
+          "endDate": "2026-12-07"
+        }
+      },
+      {
+        "id": "gi-main-quest",
+        "label": "Main Quest",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "patchStart",
+          "endDate": "patchEnd-1",
+          "startTime": "maintenanceEnd",
+          "endTime": "14:59@server"
+        }
+      },
+      {
+        "id": "gi-exploration",
+        "label": "Exploration Rewards",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "2026-11-04",
+          "endDate": "2027-01-26",
+          "startTime": "maintenanceEnd",
+          "endTime": "14:59@server"
+        }
+      },
+      {
+        "id": "gi-music",
+        "label": "Encounter: Interlude of the Long Journey",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "patchStart",
+          "endDate": "patchEnd-1",
+          "startTime": "maintenanceEnd",
+          "endTime": "14:59@server"
+        }
+      },
+      {
+        "id": "gi-miliastra",
+        "label": "Wonderland Treasures",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "patchStart",
+          "endDate": "patchEnd-2",
+          "startTime": "dailyReset",
+          "endTime": "dailyReset"
         }
       }
     ]
@@ -119,8 +167,8 @@
         "type": "Endgame",
         "reset": {
           "kind": "interval",
-          "anchor": "2026-09-28",
-          "intervalDays": 35,
+          "anchor": "2026-11-02",
+          "intervalDays": 42,
           "patchCollision": true
         }
       },
@@ -160,7 +208,7 @@
       },
       {
         "id": "hsr-main-event",
-        "label": "Love, Ghosts & Robots",
+        "label": "The Fluffy Movie: Overheated",
         "type": "Event",
         "reset": {
           "kind": "window",
@@ -171,12 +219,13 @@
       },
       {
         "id": "hsr-side-event-1",
-        "label": "Interastral Peace Gala: One Take",
+        "label": "Interastral Peace Gala: Road to Fame",
         "type": "Event",
         "reset": {
           "kind": "window",
-          "startDate": "secondPhase",
-          "endDate": "patchEnd"
+          "startDate": "patchStart",
+          "endDate": "patchEnd",
+          "startTime": "maintenanceEnd"
         }
       }
     ]
@@ -258,29 +307,84 @@
         "reset": {
           "kind": "window",
           "startDate": "2026-10-21",
-          "endDate": null,
+          "endDate": "2027-01-13",
           "startTime": "maintenanceEnd",
           "endTime": "maintenanceStart"
         }
       },
       {
-        "id": "zzz-main-event",
-        "label": "Spooky Funhouse Tales",
+        "id": "zzz-collab-event",
+        "label": "Lost in a Theatrical Dream",
         "type": "Event",
         "reset": {
           "kind": "window",
-          "startDate": "patchStart+1",
-          "endDate": "patchEnd-2"
+          "startDate": "patchStart",
+          "endDate": "patchEnd-1",
+          "startTime": "maintenanceEnd"
+        }
+      },
+      {
+        "id": "zzz-main-event",
+        "label": "Opening Act: Enter the Knight",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "patchStart",
+          "endDate": "patchEnd",
+          "startTime": "maintenanceEnd",
+          "endTime": "maintenanceStart"
         }
       },
       {
         "id": "zzz-side-event-1",
-        "label": "Cyber Miracle Healer, on Duty!",
+        "label": "Speak Your Mind Tea Party!",
         "type": "Event",
         "reset": {
           "kind": "window",
-          "startDate": "2026-10-28",
-          "endDate": "2026-11-16"
+          "startDate": "2026-12-09",
+          "endDate": "2027-01-04"
+        }
+      },
+      {
+        "id": "zzz-side-event-2",
+        "label": "Unbelievable Heart!",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "2026-12-16",
+          "endDate": "2027-01-04"
+        }
+      },
+      {
+        "id": "zzz-side-event-3",
+        "label": "Operation Maximum Decibels",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "2026-12-23",
+          "endDate": "patchEnd-1"
+        }
+      },
+      {
+        "id": "zzz-side-event-4",
+        "label": "Snap! Tracking Hot Topics!",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "2027-01-01",
+          "endDate": "patchEnd-1"
+        }
+      },
+      {
+        "id": "zzz-side-event-5",
+        "label": "Enigma of the Labyrinth: Auction Tycoon",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "patchStart",
+          "endDate": "patchEnd",
+          "startTime": "maintenanceEnd",
+          "endTime": "maintenanceStart"
         }
       }
     ]
@@ -333,18 +437,49 @@
         }
       },
       {
-        "id": "nte-coal-lump-treasure",
-        "label": "Coal Lump's Treasure",
+        "id": "nte-main-event",
+        "label": "City Logistics",
         "type": "Event",
         "reset": {
           "kind": "window",
-          "startDate": "2026-10-08",
+          "startDate": "patchStart",
           "endDate": "patchEnd"
         }
       },
       {
-        "id": "nte-snap-golden-crackshot",
-        "label": "Snap! Golden Crackshot",
+        "id": "nte-side-event-1",
+        "label": "Hunter's Crucible",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "patchStart",
+          "endDate": "patchEnd"
+        }
+      },
+      {
+        "id": "nte-side-event-2",
+        "label": "Full Tank Ahead",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "2026-11-19",
+          "endDate": "patchEnd"
+        }
+      },
+      {
+        "id": "nte-side-event-3",
+        "label": "Fishing Frenzy",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "2026-11-23",
+          "endDate": "patchEnd",
+          "startTime": "dailyReset"
+        }
+      },
+      {
+        "id": "nte-side-event-4",
+        "label": "Tycoon's Deck",
         "type": "Event",
         "reset": {
           "kind": "window",
@@ -354,13 +489,26 @@
         }
       },
       {
-        "id": "nte-puka-lucky-flip",
-        "label": "Puka Lucky Flip",
+        "id": "nte-side-event-5",
+        "label": "Magic Lucky Flip",
         "type": "Event",
         "reset": {
           "kind": "window",
-          "startDate": "2026-10-29",
-          "endDate": "patchEnd"
+          "startDate": "2026-12-10",
+          "endDate": "patchEnd",
+          "endTime": "dailyReset"
+        }
+      },
+      {
+        "id": "nte-web-event",
+        "label": "ETD-6's Mysterious Screen",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "2026-12-09",
+          "endDate": "patchEnd",
+          "startTime": "11:00@global",
+          "endTime": "maintenanceStart"
         }
       }
     ]
@@ -396,33 +544,92 @@
         }
       },
       {
-        "id": "in-adventure-a-golden-city-of-dreams",
-        "label": "Adventure! A Golden City of Dreams",
+        "id": "in-main-quest",
+        "label": "Main and Side Quests",
         "type": "Event",
         "reset": {
           "kind": "window",
           "startDate": "patchStart",
-          "endDate": "patchEnd"
+          "endDate": "patchEnd",
+          "endTime": "maintenanceStart"
         }
       },
       {
-        "id": "in-when-petal-rain-meets-ink",
-        "label": "When Petal Rain Meets Ink",
+        "id": "in-birthday-quest",
+        "label": "Birthday Quest",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "2026-12-03",
+          "endDate": "secondPhase",
+          "startTime": "00:00@server",
+          "endTime": "10:00@global"
+        }
+      },
+      {
+        "id": "side-event-1",
+        "label": "Metropolis Dreams",
         "type": "Event",
         "reset": {
           "kind": "window",
           "startDate": "patchStart",
-          "endDate": "patchEnd"
+          "endDate": "patchEnd",
+          "endTime": "maintenanceStart"
         }
       },
       {
-        "id": "in-justice-in-golden-light",
-        "label": "Justice In Golden Light",
+        "id": "side-event-2",
+        "label": "Gilded Art Journey",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "patchStart",
+          "endDate": "patchEnd",
+          "endTime": "maintenanceStart"
+        }
+      },
+      {
+        "id": "side-event-3",
+        "label": "Rendezvous with the Stars",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "patchStart",
+          "endDate": "patchEnd",
+          "endTime": "maintenanceStart"
+        }
+      },
+      {
+        "id": "side-event-4",
+        "label": "Midnight Fantasia",
         "type": "Event",
         "reset": {
           "kind": "window",
           "startDate": "secondPhase",
-          "endDate": "patchEnd"
+          "endDate": "patchEnd",
+          "endTime": "maintenanceStart"
+        }
+      },
+      {
+        "id": "side-event-5",
+        "label": "Quiz Time, Artists!",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "patchStart",
+          "endDate": "patchEnd",
+          "endTime": "maintenanceStart"
+        }
+      },
+      {
+        "id": "time-to-collect-1",
+        "label": "The Poetry of Wings",
+        "type": "Event",
+        "reset": {
+          "kind": "window",
+          "startDate": "patchStart",
+          "endDate": "patchEnd",
+          "endTime": "maintenanceStart"
         }
       },
       {
@@ -432,7 +639,8 @@
         "reset": {
           "kind": "window",
           "startDate": "secondPhase",
-          "endDate": "patchEnd"
+          "endDate": "patchEnd",
+          "endTime": "maintenanceStart"
         }
       }
     ]

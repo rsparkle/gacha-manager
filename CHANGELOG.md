@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.4]
+### Added
+- Games with every task done on all accounts show a green check in the Tasks game list
+### Changed
+- Confirm buttons for deleting and other destructive actions are now easier to see
+- Monthly sub days edited in Settings save right away, without clicking Apply changes
+- Redemption codes are marked as seen per game when its tab is opened, games with new codes show a dot on their tab, and the codes window opens on a game with new codes first
+- Game data updates are picked up when the app is opened or focused (at most every 15 minutes), instead of only every 6 hours
+- The app now opens on the last page used (Tasks, Pulls or Schedule)
+- Turning push notifications on or off shows a spinner while it works
+
 ## [2.0.3] - 2026-12-07
 ### Fixed
 - The pull planner no longer shows 100% before a goal is actually guaranteed

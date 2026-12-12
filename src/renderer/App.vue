@@ -12,18 +12,14 @@
         <div class="app-bar">
             <div v-if="currentView === 'setup'" class="app-bar-logo">Setup</div>
             <div v-else class="view-toggle">
-                <button class="view-btn" :class="{ active: currentView === 'tasks' }" @click="currentView = 'tasks'">
-                    <span>Tasks</span>
-                </button>
-                <button class="view-btn" :class="{ active: currentView === 'pulls' }" @click="currentView = 'pulls'">
-                    <span>Pulls</span>
-                </button>
                 <button
+                    v-for="view in VIEWS"
+                    :key="view.id"
                     class="view-btn"
-                    :class="{ active: currentView === 'schedule' }"
-                    @click="currentView = 'schedule'"
+                    :class="{ active: currentView === view.id }"
+                    @click="currentView = view.id"
                 >
-                    <span>Schedule</span>
+                    <span>{{ view.label }}</span>
                 </button>
             </div>
 
@@ -107,7 +103,15 @@ import appIcon from '../assets/icon.png';
 import UpdatePill from './components/UpdatePill.vue';
 
 const { createNotification, setTheme } = useNotification();
-const { settings, showSettings, saveSettings } = useSettings();
+const { settings, settingsReady, showSettings, saveSettings } = useSettings();
+
+const VIEWS = [
+    { id: 'tasks', label: 'Tasks' },
+    { id: 'pulls', label: 'Pulls' },
+    { id: 'schedule', label: 'Schedule' },
+];
+
+const isView = (id) => VIEWS.some((view) => view.id === id);
 const { gamesWithAccounts, loadGameData, loadAccounts, reloadAccountsAndSettings, syncMonthlySubs } = useAccounts();
 
 const desktop = platform.desktop;
@@ -174,7 +178,14 @@ const onGameDataUpdated = async () => {
 
 const reloadPage = () => window.location.reload();
 
-watch(currentView, () => window.scrollTo({ top: 0 }));
+watch(currentView, (view) => {
+    window.scrollTo({ top: 0 });
+
+    if (!isView(view) || settings.value.lastView === view) return;
+
+    settings.value.lastView = view;
+    saveSettings(true);
+});
 
 watch(
     () => settings.value.theme,
@@ -208,13 +219,15 @@ onMounted(async () => {
     try {
         await loadGameData();
         await loadAccounts();
+        await settingsReady;
     } catch (err) {
         console.error('Startup failed:', err);
         startupError.value = err.message;
         return;
     }
 
-    currentView.value = gamesWithAccounts.value.length > 0 ? 'tasks' : 'setup';
+    const lastView = isView(settings.value.lastView) ? settings.value.lastView : 'tasks';
+    currentView.value = gamesWithAccounts.value.length > 0 ? lastView : 'setup';
     scheduleMinuteTick();
 
     stopAccountsChangeListener = platform.accounts.onExternalChange(onAccountsChangedExternally);

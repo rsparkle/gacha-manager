@@ -1,4 +1,4 @@
-import { DAY, MINUTE, compileGameClock, parseClock, shiftDate, toDateKey, zonedInstant } from './serverTime.js';
+import { DAY, MINUTE, parseClock, shiftDate, toDateKey, zonedInstant } from './serverTime.js';
 import {
     anchoredWindow,
     applyResetWindow,
@@ -12,7 +12,10 @@ import {
     patchEndDate,
     patchOn,
     patchSecondPhaseDate,
+    patchSettings,
     patchStartDate,
+    settingsClock,
+    settingsOn,
     validatePatches,
     maintenanceMinutes,
 } from './patches.js';
@@ -70,9 +73,11 @@ export function createResetProcessor(GAME_CONFIG, GAME_TASKS) {
     }
 
     function atLabel(label, time, context) {
-        const { minutes, zone } = clockFor(time, context);
+        const dateKey = toDateKey(label);
+        const clock = settingsClock(context.gameName, settingsOn(context.gameConfig, dateKey));
+        const { minutes, zone } = clockFor(time, { ...context, clock });
 
-        return zonedInstant(toDateKey(label), minutes, zone);
+        return zonedInstant(dateKey, minutes, zone);
     }
 
     function windowPatch({ gameConfig, now, reset }) {
@@ -236,7 +241,11 @@ export function createResetProcessor(GAME_CONFIG, GAME_TASKS) {
         }
 
         validatePatches(gameName, gameConfig);
-        CLOCKS.set(gameName, compileGameClock(gameName, gameConfig));
+        CLOCKS.set(gameName, settingsClock(gameName, gameConfig));
+
+        for (const patch of gameConfig.patches) {
+            settingsClock(`${gameName} ${patch.version}`, patchSettings(gameConfig, patch));
+        }
     }
 
     const tasksByGame = new Map();
@@ -266,6 +275,7 @@ export function createResetProcessor(GAME_CONFIG, GAME_TASKS) {
 
         return {
             now,
+            gameName,
             gameConfig: GAME_CONFIG[gameName],
             clock,
             server,
@@ -356,16 +366,16 @@ export function createResetProcessor(GAME_CONFIG, GAME_TASKS) {
         if (!patch) return null;
 
         const zone = gameConfig.global_utc_offset;
-        const firstPhase = maintenanceMinutes(gameConfig);
-        const secondPhase = maintenanceMinutes(gameConfig, 'second_phase');
 
         const cycles = [
-            { date: patchStartDate(patch), minutes: firstPhase },
-            { date: patchSecondPhaseDate(patch), minutes: secondPhase },
-            { date: patchEndDate(patch), minutes: firstPhase },
+            [patchStartDate(patch), 'first_phase'],
+            [patchSecondPhaseDate(patch), 'second_phase'],
+            [patchEndDate(patch), 'first_phase'],
         ];
 
-        for (const { date, minutes } of cycles) {
+        for (const [date, phase] of cycles) {
+            const minutes = maintenanceMinutes(settingsOn(gameConfig, date), phase);
+
             if (!minutes) continue;
 
             const timeLeft = zonedInstant(date, minutes.start, zone) - now;

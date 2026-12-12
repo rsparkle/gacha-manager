@@ -346,8 +346,8 @@ describe('patch trailers', () => {
         expect(pick(events, '_livestream')).toEqual({});
     });
 
-    it('livestream_date drops that trailer', () => {
-        const events = schedule({ ...noLivestream, current: { livestream_date: '2026-11-08' } });
+    it('livestream date drops that trailer', () => {
+        const events = schedule({ ...noLivestream, next: { overrides: { livestream: { date: '2026-11-08' } } } });
 
         expect(events['v1.2_patchTrailer']).toBeUndefined();
         expect(events['v1.2_livestream'].date.toISOString()).toBe('2026-11-08T12:00:00.000Z');
@@ -415,16 +415,16 @@ describe('livestreams', () => {
         expect(events['v1.3_livestream'].date.toISOString()).toBe('2026-12-16T12:00:00.000Z');
     });
 
-    it('livestream_date override', () => {
-        const events = schedule({ current: { livestream_date: '2026-11-10' } });
+    it('livestream date override', () => {
+        const events = schedule({ next: { overrides: { livestream: { date: '2026-11-10' } } } });
 
         expect(events['v1.2_livestream'].date.toISOString()).toBe('2026-11-10T12:00:00.000Z');
         expect(events['v1.2_livestream'].confirmed).toBe(true);
         expect(events['v1.1_livestream'].date.toISOString()).toBe('2026-09-25T12:00:00.000Z');
     });
 
-    it('livestream_date with a time overrides the day and the time', () => {
-        const events = schedule({ current: { livestream_date: '2026-11-10T10:30:00.000Z' } });
+    it('livestream date with a time overrides the day and the time', () => {
+        const events = schedule({ next: { overrides: { livestream: { date: '2026-11-10T10:30:00.000Z' } } } });
 
         expect(events['v1.2_livestream'].date.toISOString()).toBe('2026-11-10T10:30:00.000Z');
         expect(events['v1.2_livestream'].confirmed).toBe(true);
@@ -446,7 +446,8 @@ describe('livestreams', () => {
         expect(schedule({ current: { is_version_duration_confirmed: false } })['v1.3_livestream']).toBeUndefined();
 
         const overridden = schedule({
-            next: { is_version_duration_confirmed: false, livestream_date: '2026-12-20' },
+            next: { is_version_duration_confirmed: false },
+            after: { overrides: { livestream: { date: '2026-12-20' } } },
         })['v1.3_livestream'];
 
         expect(overridden.date.toISOString()).toBe('2026-12-20T12:00:00.000Z');
@@ -459,7 +460,7 @@ describe('livestreams', () => {
         expect(pick(schedule(unpredictable), 'v1.1_livestream')).toEqual({});
         expect(Object.keys(pick(schedule(unpredictable), '_livestream'))).toEqual([]);
 
-        const events = schedule({ ...unpredictable, current: { livestream_date: '2026-11-10' } });
+        const events = schedule({ ...unpredictable, next: { overrides: { livestream: { date: '2026-11-10' } } } });
 
         expect(events['v1.2_livestream'].date.toISOString()).toBe('2026-11-10T12:00:00.000Z');
         expect(events['v1.1_livestream']).toBeUndefined();
@@ -537,7 +538,7 @@ describe('drip marketing', () => {
         const events = schedule({
             livestream: { is_predictable: false, schedule: undefined },
             drip: { anchor: 'livestream', distance: -4 },
-            current: { livestream_date: '2026-11-12' },
+            next: { overrides: { livestream: { date: '2026-11-12' } } },
         });
 
         expect(Object.keys(pick(events, 'v1.1_drip'))).toEqual([]);
@@ -547,6 +548,82 @@ describe('drip marketing', () => {
 
     it('skipped without drip', () => {
         expect(pick(schedule({ drip: undefined }), 'v1.2_drip')).toEqual({});
+    });
+});
+
+describe('patch overrides', () => {
+    it('maintenance moves only that patch release', () => {
+        const events = schedule({
+            next: { overrides: { maintenance: { first_phase: { start: '08:00', duration: '02:00' } } } },
+        });
+
+        expect(events['v1.1_release'].date.toISOString()).toBe('2026-10-07T03:00:00.000Z');
+        expect(events['v1.2_release'].date.toISOString()).toBe('2026-11-18T02:00:00.000Z');
+    });
+
+    it('second phase time moves only that patch second phase', () => {
+        const events = schedule({ current: { overrides: { second_phase: { time: '20:00' } } } });
+
+        expect(events['v1.1_secondPhase'].date.toISOString()).toBe('2026-10-27T12:00:00.000Z');
+        expect(events['v1.2_secondPhase'].date.toISOString()).toBe('2026-12-08T10:00:00.000Z');
+    });
+
+    it('drip follows the marketed version', () => {
+        const events = schedule({ after: { overrides: { drip: { distance: 14 } } } });
+
+        expect(events['v1.2_drip_day1'].date.toISOString()).toBe('2026-10-12T04:00:00.000Z');
+        expect(events['v1.3_drip_day1'].date.toISOString()).toBe('2026-11-30T04:00:00.000Z');
+    });
+
+    it('livestream predictability follows the version it is for', () => {
+        const events = schedule({ after: { overrides: { livestream: { is_predictable: false } } } });
+
+        expect(events['v1.2_livestream'].date.toISOString()).toBe('2026-11-06T12:00:00.000Z');
+        expect(events['v1.3_livestream']).toBeUndefined();
+    });
+
+    it('livestream time follows the version it is for', () => {
+        const events = schedule({ after: { overrides: { livestream: { time: '21:00' } } } });
+
+        expect(events['v1.2_livestream'].date.toISOString()).toBe('2026-11-06T12:00:00.000Z');
+        expect(events['v1.3_livestream'].date.toISOString()).toBe('2026-12-18T13:00:00.000Z');
+    });
+
+    it('livestream distance follows the version it is for', () => {
+        const events = schedule({
+            livestream: { schedule: 'distance', distance: 30 },
+            after: { overrides: { livestream: { distance: 35 } } },
+        });
+
+        expect(events['v1.2_livestream'].date.toISOString()).toBe('2026-11-06T12:00:00.000Z');
+        expect(events['v1.3_livestream'].date.toISOString()).toBe('2026-12-23T12:00:00.000Z');
+    });
+
+    it('drip time and confirmed follow the marketed version', () => {
+        const events = schedule({ after: { overrides: { drip: { time: '13:00', confirmed: false } } } });
+
+        expect(events['v1.2_drip_day1']).toMatchObject({ date: new Date('2026-10-12T04:00:00Z'), confirmed: true });
+        expect(events['v1.3_drip_day1']).toMatchObject({ date: new Date('2026-11-23T05:00:00Z'), confirmed: false });
+    });
+
+    it('trailer time follows that patch', () => {
+        const events = schedule({
+            current: { phase_characters: { 2: ['Alpha'] } },
+            next: { phase_characters: { 1: ['Beta'] }, overrides: { character_trailer: { time: '15:00' } } },
+        });
+
+        expect(events['v1.1_trailer_phase2'].date.toISOString()).toBe('2026-10-26T04:00:00.000Z');
+        expect(events['v1.2_trailer_phase1'].date.toISOString()).toBe('2026-11-17T07:00:00.000Z');
+    });
+
+    it('character trailer distance follows that patch', () => {
+        const events = schedule({
+            current: { phase_characters: { 2: ['Alpha'] } },
+            next: { phase_characters: { 1: ['Beta'] }, overrides: { character_trailer: { distance: 3 } } },
+        });
+
+        expect(events['v1.1_trailer_phase2'].date.toISOString()).toBe('2026-10-26T04:00:00.000Z');
+        expect(events['v1.2_trailer_phase1'].date.toISOString()).toBe('2026-11-15T04:00:00.000Z');
     });
 });
 

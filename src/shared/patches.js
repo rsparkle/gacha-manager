@@ -1,6 +1,64 @@
-import { parseClock, parseMinutes, secondPhaseDay, shiftDate, toDateKey, zonedInstant } from './serverTime.js';
+import {
+    compileGameClock,
+    parseClock,
+    parseMinutes,
+    secondPhaseDay,
+    shiftDate,
+    toDateKey,
+    zonedInstant,
+} from './serverTime.js';
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+const SETTINGS = new WeakMap();
+const CLOCKS = new WeakMap();
+
+const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function mergeSettings(base, overrides) {
+    const merged = { ...base };
+
+    for (const [key, value] of Object.entries(overrides)) {
+        merged[key] = isPlainObject(value) && isPlainObject(base[key]) ? mergeSettings(base[key], value) : value;
+    }
+
+    return merged;
+}
+
+export function patchSettings(game, patch) {
+    if (!isPlainObject(patch?.overrides)) return game;
+
+    let settings = SETTINGS.get(patch);
+
+    if (!settings) {
+        settings = mergeSettings(game, patch.overrides);
+        SETTINGS.set(patch, settings);
+    }
+
+    return settings;
+}
+
+export function settingsOn(game, dateKey) {
+    const patch = patchOn(game, dateKey);
+
+    if (!patch) return game;
+
+    const next = game.patches[game.patches.indexOf(patch) + 1];
+    const owner = next && !isDated(next) && dateKey >= patchEndDate(patch) ? next : patch;
+
+    return patchSettings(game, owner);
+}
+
+export function settingsClock(name, settings) {
+    let clock = CLOCKS.get(settings);
+
+    if (!clock) {
+        clock = compileGameClock(name, settings);
+        CLOCKS.set(settings, clock);
+    }
+
+    return clock;
+}
 
 function isDateKey(value) {
     if (typeof value !== 'string' || !DATE_KEY.test(value)) return false;
@@ -80,11 +138,12 @@ export function maintenanceMinutes(game, phase = 'first_phase') {
 
 export function currentPatchIndex(game, now = new Date()) {
     const patches = game.patches ?? [];
-    const minutes = maintenanceMinutes(game)?.start ?? 0;
     let found = -1;
 
     for (const [index, patch] of patches.entries()) {
         if (!isDated(patch)) break;
+
+        const minutes = maintenanceMinutes(patchSettings(game, patch))?.start ?? 0;
 
         if (found === -1 || zonedInstant(patchStartDate(patch), minutes, game.global_utc_offset) <= now) {
             found = index;

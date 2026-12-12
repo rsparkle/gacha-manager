@@ -2,7 +2,7 @@ import { createAccountService } from '../../../shared/accounts/accountService.js
 import { backupFileName } from '../../../shared/accounts/accountsFile.js';
 import { createDeadlineNotifier } from '../../../shared/deadlineNotifier.js';
 import { createGameDataLoader } from '../../../shared/gameDataLoader.js';
-import { GAME_DATA_REFRESH_MS, USAGE_URL, WEB_ORIGIN } from '../../../shared/remote.js';
+import { FOCUS_REFRESH_MS, GAME_DATA_REFRESH_MS, USAGE_URL, WEB_ORIGIN } from '../../../shared/remote.js';
 import { createUsagePing } from '../../../shared/usagePing.js';
 import { downloadBlob, downloadTextFile, pickTextFile } from './files.js';
 import { detectHardwareAcceleration } from './graphics.js';
@@ -139,7 +139,7 @@ async function start() {
 
         notifier.refresh();
         pushSync.schedule();
-        gameData.refresh();
+        gameData.refreshIfStale(FOCUS_REFRESH_MS);
         usage.check();
     });
 

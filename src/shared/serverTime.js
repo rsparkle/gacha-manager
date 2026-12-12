@@ -152,9 +152,7 @@ export function compileGameClock(name, game) {
         ? parseClock(game.character_trailer.time, `${name} trailer.time`)
         : parseClock(game.trailer_time, `${name} trailer_time`);
 
-    const needsLivestream = Boolean(
-        game.livestream.is_predictable || (game.patches ?? []).some((patch) => isDateOnly(patch?.livestream_date)),
-    );
+    const needsLivestream = Boolean(game.livestream.is_predictable || isDateOnly(game.livestream.date));
     const livestreamMinutes = game.livestream.time ? parseClock(game.livestream.time, `${name} livestream.time`) : null;
 
     if (needsLivestream && livestreamMinutes === null) fail('livestream.time is required');

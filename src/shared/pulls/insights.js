@@ -3,7 +3,7 @@ import { countsCoinFlips, isCharacterType, isLimited } from './banners.js';
 import { DEFAULT_TIMEZONE, countsAsPull, defaultPoolOf, timeFromUnix, unixFromTime } from './pullProcessor.js';
 import { expectedPity, featuredChance, lossCost, pityAtOdds, pityOdds } from './odds.js';
 import { dateOf, utcDay } from './format.js';
-import { maintenanceMinutes, patchStartDate } from '../patches.js';
+import { maintenanceMinutes, patchSettings, patchStartDate } from '../patches.js';
 import { DAY, zonedInstant } from '../serverTime.js';
 
 export const isTop = (pull) => pull.rank === 'top';
@@ -21,13 +21,13 @@ export function patchStarts(adapter, game = {}) {
             { start: start.slice(0, 10), at: Date.parse(start) / 1000 },
         ]),
     );
-    const minutes = maintenanceMinutes(game ?? {})?.start ?? 0;
     const zone = game?.global_utc_offset ?? DEFAULT_TIMEZONE;
 
     for (const patch of game?.patches ?? []) {
         if (!patch?.version_start) continue;
 
         const start = patchStartDate(patch);
+        const minutes = maintenanceMinutes(patchSettings(game, patch))?.start ?? 0;
 
         starts.set(patch.version, { start, at: zonedInstant(start, minutes, zone).getTime() / 1000 });
     }

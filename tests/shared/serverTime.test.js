@@ -290,19 +290,15 @@ describe('compileGameClock', () => {
         expect(clock.livestreamMinutes).toBeNull();
     });
 
-    it('livestream_date needs livestream.time', () => {
-        const game = makeGame({
-            livestream: { is_predictable: false, time: undefined },
-            next: { livestream_date: '2026-11-20' },
-        });
+    it('livestream date needs livestream.time', () => {
+        const game = makeGame({ livestream: { is_predictable: false, time: undefined, date: '2026-11-20' } });
 
         expect(() => compileGameClock('Test', game)).toThrow('Test: livestream.time is required');
     });
 
-    it('livestream_date with a time does not need livestream.time', () => {
+    it('livestream date with a time does not need livestream.time', () => {
         const game = makeGame({
-            livestream: { is_predictable: false, time: undefined },
-            next: { livestream_date: '2026-11-20T10:30:00.000Z' },
+            livestream: { is_predictable: false, time: undefined, date: '2026-11-20T10:30:00.000Z' },
         });
 
         expect(compileGameClock('Test', game).livestreamMinutes).toBeNull();
