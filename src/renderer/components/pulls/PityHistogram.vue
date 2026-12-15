@@ -1,6 +1,6 @@
 <template>
     <div class="chart-wrap">
-        <p v-if="!histogram.total" class="pulls-content-empty">No {{ game.topName }} on this banner yet</p>
+        <PullsEmpty v-if="!histogram.total">No {{ game.topName }} on this banner yet</PullsEmpty>
 
         <div v-else ref="root" class="pity-histogram" :class="{ dense: layout.dense }" :style="rootStyle">
             <div v-if="softLeft !== null" class="pity-histogram-soft" :style="{ left: `${softLeft}%` }">
@@ -41,6 +41,7 @@
 
 <script setup>
 import { computed, ref } from 'vue';
+import PullsEmpty from './PullsEmpty.vue';
 import PullAvatar from './PullAvatar.vue';
 import PullTip from './PullTip.vue';
 import { staggerDelay } from '../../lib/chartScale.js';

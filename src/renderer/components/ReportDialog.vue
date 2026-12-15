@@ -255,9 +255,11 @@ const submit = async () => {
         color 120ms ease;
 }
 
-.report-option:hover {
-    background: var(--panel-hover);
-    color: var(--text);
+@media (hover: hover) {
+    .report-option:hover {
+        background: var(--panel-hover);
+        color: var(--text);
+    }
 }
 
 .report-option.active {

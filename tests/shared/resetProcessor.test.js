@@ -24,6 +24,8 @@ function evaluate({ processor, gameTasks }, taskId, now, { server = 'Asia', comp
         isCompleted: task.isCompleted,
         duration: task.duration,
         startsIn: task.startsIn,
+        startEstimated: task.startEstimated,
+        endEstimated: task.endEstimated,
         last: task.isDisabled || open ? null : new Date(nowMs + task.nextReset - task.duration).toISOString(),
         next: task.isDisabled || open ? null : new Date(nowMs + task.nextReset).toISOString(),
     };
@@ -281,6 +283,124 @@ describe('interval', () => {
     });
 });
 
+describe('overrides', () => {
+    const withOverrides = (reset, overrides) => setup({}, [makeTask('task', reset, { overrides })]);
+    const interval = (overrides) =>
+        withOverrides({ kind: 'interval', anchor: '2026-10-19', intervalDays: 7 }, overrides);
+
+    it('days: lengthens the cycle, then the grid resumes', () => {
+        const ctx = interval({ '2026-10-26': { days: 10 } });
+
+        expect(evaluate(ctx, 'task', '2026-10-30T12:00:00Z')).toMatchObject({
+            last: '2026-10-25T20:00:00.000Z',
+            next: '2026-11-04T20:00:00.000Z',
+        });
+        expect(evaluate(ctx, 'task', '2026-11-06T12:00:00Z')).toMatchObject({
+            last: '2026-11-04T20:00:00.000Z',
+            next: '2026-11-08T20:00:00.000Z',
+        });
+        expect(evaluate(ctx, 'task', '2026-11-10T12:00:00Z')).toMatchObject({
+            last: '2026-11-08T20:00:00.000Z',
+            next: '2026-11-15T20:00:00.000Z',
+        });
+    });
+
+    it('endDate: shortens the cycle', () => {
+        const ctx = interval({ '2026-10-26': { endDate: '2026-10-29' } });
+
+        expect(evaluate(ctx, 'task', '2026-10-27T12:00:00Z')).toMatchObject({
+            last: '2026-10-25T20:00:00.000Z',
+            next: '2026-10-28T20:00:00.000Z',
+        });
+        expect(evaluate(ctx, 'task', '2026-10-30T12:00:00Z')).toMatchObject({
+            last: '2026-10-28T20:00:00.000Z',
+            next: '2026-11-01T20:00:00.000Z',
+        });
+    });
+
+    it('endTime: keeps the natural end date', () => {
+        const ctx = withOverrides({ kind: 'weekly' }, { '2026-10-19': { endTime: 'maintenanceStart' } });
+
+        expect(evaluate(ctx, 'task', '2026-10-22T12:00:00Z')).toMatchObject({
+            last: '2026-10-18T20:00:00.000Z',
+            next: '2026-10-25T22:00:00.000Z',
+        });
+    });
+
+    it('days with endTime', () => {
+        const ctx = interval({ '2026-10-26': { days: 3, endTime: 'maintenanceStart' } });
+
+        expect(evaluate(ctx, 'task', '2026-10-27T12:00:00Z')).toMatchObject({
+            next: '2026-10-28T22:00:00.000Z',
+        });
+    });
+
+    it('off: disables that cycle only', () => {
+        const ctx = withOverrides({ kind: 'monthly', monthDays: [16] }, { '2026-10-16': { off: true } });
+
+        expect(evaluate(ctx, 'task', '2026-10-25T12:00:00Z')).toMatchObject({ isDisabled: true });
+        expect(evaluate(ctx, 'task', '2026-11-20T12:00:00Z')).toMatchObject({
+            isDisabled: false,
+            last: '2026-11-15T20:00:00.000Z',
+        });
+    });
+
+    it('mid-cycle date cuts the running cycle and skips covered resets', () => {
+        const ctx = interval({ '2026-10-24': { endDate: '2026-11-02' } });
+
+        expect(evaluate(ctx, 'task', '2026-10-21T12:00:00Z')).toMatchObject({
+            last: '2026-10-18T20:00:00.000Z',
+            next: '2026-10-23T20:00:00.000Z',
+        });
+        expect(evaluate(ctx, 'task', '2026-10-28T12:00:00Z')).toMatchObject({
+            last: '2026-10-23T20:00:00.000Z',
+            next: '2026-11-01T20:00:00.000Z',
+        });
+        expect(evaluate(ctx, 'task', '2026-11-03T12:00:00Z')).toMatchObject({
+            last: '2026-11-01T20:00:00.000Z',
+            next: '2026-11-08T20:00:00.000Z',
+        });
+    });
+
+    it('mid-cycle off disables until the next natural reset', () => {
+        const ctx = interval({ '2026-10-24': { off: true } });
+
+        expect(evaluate(ctx, 'task', '2026-10-21T12:00:00Z')).toMatchObject({ next: '2026-10-23T20:00:00.000Z' });
+        expect(evaluate(ctx, 'task', '2026-10-24T12:00:00Z')).toMatchObject({ isDisabled: true });
+        expect(evaluate(ctx, 'task', '2026-10-26T12:00:00Z')).toMatchObject({
+            isDisabled: false,
+            last: '2026-10-25T20:00:00.000Z',
+        });
+    });
+
+    it('rejects overlapping overrides', () => {
+        expect(() => interval({ '2026-10-19': { days: 14 }, '2026-10-26': { days: 7 } })).toThrow(
+            'Task task: overrides overlap',
+        );
+    });
+
+    it.each([
+        ['off with days', { '2026-10-26': { off: true, days: 3 } }],
+        ['off as false', { '2026-10-26': { off: false } }],
+        ['days and endDate', { '2026-10-26': { days: 3, endDate: '2026-10-30' } }],
+        ['zero days', { '2026-10-26': { days: 0 } }],
+        ['endDate before the start', { '2026-10-26': { endDate: '2026-10-26' } }],
+        ['an unknown field', { '2026-10-26': { weekday: 2 } }],
+        ['an empty override', { '2026-10-26': {} }],
+        ['a bad date key', { '2026-10-32': { days: 3 } }],
+    ])('rejects %s', (_, overrides) => {
+        expect(() => interval(overrides)).toThrow(/^Invalid override .* for task: task$/);
+    });
+
+    it('rejects an unknown endTime', () => {
+        expect(() => interval({ '2026-10-26': { endTime: 'noon' } })).toThrow('Invalid time "noon" for task: task');
+    });
+
+    it('not used by daily or window', () => {
+        expect(() => withOverrides({ kind: 'daily' }, {})).toThrow('Task task: overrides are not used by kind "daily"');
+    });
+});
+
 describe('window', () => {
     it('defaults to event_start / event_end', () => {
         const ctx = single({ kind: 'window', startDate: '2026-10-21', endDate: '2026-11-02' });
@@ -293,6 +413,42 @@ describe('window', () => {
         expect(evaluate(ctx, 'task', '2026-10-25T12:00:00Z', { server: 'America' })).toMatchObject({
             last: '2026-10-21T15:00:00.000Z',
             next: '2026-11-02T08:59:00.000Z',
+        });
+    });
+
+    it('missing event times are estimated at 00:00 UTC+8 on every server', () => {
+        const ctx = single(
+            { kind: 'window', startDate: '2026-10-21', endDate: '2026-11-02' },
+            { event_start: undefined, event_end: undefined },
+        );
+
+        for (const server of ['America', 'Europe', 'Asia']) {
+            expect(evaluate(ctx, 'task', '2026-10-25T12:00:00Z', { server })).toMatchObject({
+                last: '2026-10-20T16:00:00.000Z',
+                next: '2026-11-01T16:00:00.000Z',
+                startEstimated: true,
+                endEstimated: true,
+            });
+        }
+
+        expect(evaluate(ctx, 'task', '2026-10-19T16:00:00Z')).toMatchObject({
+            isDisabled: true,
+            startsIn: DAY,
+            startEstimated: true,
+        });
+    });
+
+    it('only the missing event time is estimated', () => {
+        const ctx = single(
+            { kind: 'window', startDate: '2026-10-21', endDate: '2026-11-02' },
+            { event_end: undefined },
+        );
+
+        expect(evaluate(ctx, 'task', '2026-10-25T12:00:00Z')).toMatchObject({
+            last: '2026-10-21T02:00:00.000Z',
+            next: '2026-11-01T16:00:00.000Z',
+            startEstimated: false,
+            endEstimated: true,
         });
     });
 
@@ -651,19 +807,13 @@ describe('validation when game data loads', () => {
     it('event times the game does not have', () => {
         expect(
             build({ kind: 'window', startDate: 'patchStart', endDate: 'patchEnd' }, { event_start: undefined }),
-        ).toThrow('Task task uses eventStart, but the game has no event_start setting');
-        expect(
-            build(
-                { kind: 'window', startDate: 'patchStart', endDate: 'patchEnd', endTime: 'dailyReset' },
-                { event_end: undefined },
-            ),
         ).not.toThrow();
         expect(
             build(
                 { kind: 'interval', anchor: '2026-02-09', intervalDays: 14, startTime: 'eventEnd' },
                 { event_end: undefined },
             ),
-        ).toThrow('Task task uses eventEnd, but the game has no event_end setting');
+        ).not.toThrow();
     });
 
     it('window ends before it starts', () => {

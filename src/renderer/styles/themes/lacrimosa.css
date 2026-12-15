@@ -43,6 +43,16 @@
     --ink: #0b0404;
     --calyx: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
     --two-tone: linear-gradient(90deg, #ffffff 50%, var(--ink) 50%);
+
+    --galaxy-nebula-1: #ff4433;
+    --galaxy-nebula-2: #a3122a;
+    --galaxy-nebula-3: #ecc3bd;
+    --galaxy-nebula-4: #ff6a5a;
+    --galaxy-nebula-5: #7a1f3d;
+    --galaxy-nebula-6: #f5e6e3;
+    --galaxy-dust: #ecc3bd;
+    --galaxy-glow: #ff6a5a;
+    --galaxy-mid: #ff4433;
 }
 
 .theme-swatch.lacrimosa {
@@ -193,6 +203,29 @@
 
 .lacrimosa .schedule-event-tooltip {
     box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.5);
+}
+
+.lacrimosa .coin-flip {
+    position: relative;
+    border: 1.5px solid var(--accent);
+    background: none;
+}
+
+.lacrimosa .coin-flip.won {
+    border-color: #ffffff;
+    background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.5) 0, transparent 2px), var(--accent);
+}
+
+.lacrimosa .coin-flip::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    width: 9px;
+    height: 6px;
+    transform: translateX(-50%);
+    background: var(--stem);
+    clip-path: var(--calyx);
 }
 
 @keyframes lacrimosa-pick {

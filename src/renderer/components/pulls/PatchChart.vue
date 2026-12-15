@@ -30,7 +30,11 @@
                     '--d': point.delay,
                 }"
             />
-            <span v-if="point.count" class="patch-chart-count chart-pop" :style="pos(point, point.y - 6)">
+            <span
+                v-if="point.count && (!isMobile || highlight === point.index)"
+                class="patch-chart-count chart-pop"
+                :style="pos(point, point.y - 6)"
+            >
                 {{ point.count }}
             </span>
             <span v-if="columns.showLabel(i)" class="patch-chart-label" :style="pos(point, layout.bottom + 10)">
@@ -43,6 +47,7 @@
 <script setup>
 import { computed } from 'vue';
 import { columnLayout } from '../../lib/chartScale.js';
+import { useIsMobile } from '../../composables/useIsMobile.js';
 import { formatPulls, periodRange } from '../../../shared/pulls/format.js';
 
 const props = defineProps({
@@ -59,7 +64,9 @@ const TOP = LABEL + 10;
 
 const layout = { bottom: TOP + PLOT, height: TOP + PLOT + AXIS };
 
-const columns = computed(() => columnLayout(props.series.length, 16));
+const { isMobile } = useIsMobile();
+
+const columns = computed(() => columnLayout(props.series.length, isMobile.value ? 6 : 16));
 
 const barWidth = computed(() => Math.min(columns.value.width * 0.6, 8));
 

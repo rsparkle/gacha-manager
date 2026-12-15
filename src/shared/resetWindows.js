@@ -65,7 +65,7 @@ export function anchoredWindow({ now, anchor, intervalDays, zone }) {
     return { last, next };
 }
 
-export function applyResetWindow(task, { last, next, isDisabled }, now) {
+export function applyResetWindow(task, { last, next, isDisabled, startEstimated, endEstimated }, now) {
     task.isDisabled = Boolean(isDisabled);
 
     task.duration = task.isDisabled ? 0 : next ? next - last : null;
@@ -73,6 +73,10 @@ export function applyResetWindow(task, { last, next, isDisabled }, now) {
     task.nextReset = task.isDisabled ? 0 : next ? next - now : null;
 
     task.startsIn = task.isDisabled && last > now ? last - now : null;
+
+    task.startEstimated = Boolean(startEstimated);
+
+    task.endEstimated = Boolean(endEstimated);
 
     const completedAt = task.last_completed == null ? NaN : new Date(task.last_completed).getTime();
 

@@ -1,6 +1,14 @@
 <template>
     <div class="banner-nav">
-        <div class="banner-nav-list" role="group" aria-label="Banners">
+        <div
+            ref="el"
+            class="banner-nav-list"
+            :class="fadeClass"
+            role="group"
+            aria-label="Banners"
+            @scroll="onScroll"
+            @wheel="onWheel"
+        >
             <template v-if="showAll">
                 <button class="banner-tab" :class="{ active: allOn }" :aria-pressed="allOn" @click="emit('all')">
                     All
@@ -56,6 +64,7 @@
 
 <script setup>
 import { computed } from 'vue';
+import { useScrollFade } from '../../composables/useScrollFade.js';
 
 const props = defineProps({
     banners: { type: Array, required: true },
@@ -65,6 +74,8 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['toggle', 'all', 'panel']);
+
+const { el, fadeClass, onScroll, onWheel } = useScrollFade();
 
 const showAll = computed(() => props.banners.length > 1);
 const allOn = computed(() => props.activeIds.length === props.banners.length);

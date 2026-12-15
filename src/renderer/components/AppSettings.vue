@@ -435,6 +435,7 @@ const {
     gameTasks,
     independentEvents,
     gamesWithAccounts,
+    orderGames,
     loadAccounts,
     exportAccounts,
     importAccounts,
@@ -457,7 +458,10 @@ let highlightTimeout;
 const sections = { scheduleGames: scheduleGamesSection };
 
 const scheduleGames = computed(() => [
-    ...Object.entries(gameConfig.value ?? {}).map(([name, config]) => ({ name, color: config.color })),
+    ...orderGames(
+        Object.entries(gameConfig.value ?? {}).map(([name, config]) => ({ name, color: config.color })),
+        (game) => game.name,
+    ),
     ...(independentEvents.value.length ? [{ name: OTHERS, color: OTHERS_COLOR }] : []),
 ]);
 
@@ -720,9 +724,11 @@ const importBackup = async () => {
         color 120ms ease;
 }
 
-.settings-close:hover {
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-    color: var(--text);
+@media (hover: hover) {
+    .settings-close:hover {
+        background: color-mix(in srgb, var(--text) 8%, transparent);
+        color: var(--text);
+    }
 }
 
 .settings-body {
@@ -1184,9 +1190,11 @@ const importBackup = async () => {
         color 120ms ease;
 }
 
-.sub-days-value:hover {
-    background: color-mix(in srgb, var(--text) 6%, transparent);
-    color: var(--text);
+@media (hover: hover) {
+    .sub-days-value:hover {
+        background: color-mix(in srgb, var(--text) 6%, transparent);
+        color: var(--text);
+    }
 }
 
 .sub-pill .sub-days-value.urgent {
@@ -1216,7 +1224,7 @@ const importBackup = async () => {
     appearance: none;
 }
 
-@media (max-width: 600px) {
+@media (--mobile) {
     .account-chip-row {
         flex-wrap: wrap;
         row-gap: 6px;
@@ -1252,8 +1260,10 @@ const importBackup = async () => {
     transition: color 120ms ease;
 }
 
-.cancel-btn:hover {
-    color: var(--text);
+@media (hover: hover) {
+    .cancel-btn:hover {
+        color: var(--text);
+    }
 }
 
 .apply-btn {
@@ -1268,8 +1278,10 @@ const importBackup = async () => {
     transition: background-color 120ms ease;
 }
 
-.apply-btn:hover {
-    background: var(--accent-hover);
+@media (hover: hover) {
+    .apply-btn:hover {
+        background: var(--accent-hover);
+    }
 }
 
 .delete-cache-btn,
@@ -1291,9 +1303,11 @@ const importBackup = async () => {
     flex-shrink: 0;
 }
 
-.delete-cache-btn:hover {
-    background: color-mix(in srgb, var(--urgent) 14%, transparent);
-    color: var(--urgent);
+@media (hover: hover) {
+    .delete-cache-btn:hover {
+        background: color-mix(in srgb, var(--urgent) 14%, transparent);
+        color: var(--urgent);
+    }
 }
 
 .backup-actions {
@@ -1302,9 +1316,11 @@ const importBackup = async () => {
     flex-shrink: 0;
 }
 
-.backup-btn:hover {
-    background: color-mix(in srgb, var(--text) 12%, transparent);
-    color: var(--text);
+@media (hover: hover) {
+    .backup-btn:hover {
+        background: color-mix(in srgb, var(--text) 12%, transparent);
+        color: var(--text);
+    }
 }
 
 .confirm-enter-active,

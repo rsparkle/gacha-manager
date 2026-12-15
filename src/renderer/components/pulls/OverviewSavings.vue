@@ -76,6 +76,7 @@
 import { computed, ref } from 'vue';
 import { linePath } from '../../lib/chartPath.js';
 import { labelFilter, spreadLabels, valueTicks } from '../../lib/chartScale.js';
+import { useIsMobile } from '../../composables/useIsMobile.js';
 import { formatPulls } from '../../../shared/pulls/format.js';
 
 const props = defineProps({
@@ -95,7 +96,9 @@ const hovered = ref(null);
 
 const gaps = computed(() => props.labels.length - 1);
 const x = (i) => (gaps.value > 0 ? LEFT + (i * WIDTH) / gaps.value : LEFT + WIDTH / 2);
-const showLabel = computed(() => labelFilter(props.labels.length, 12));
+const { isMobile } = useIsMobile();
+
+const showLabel = computed(() => labelFilter(props.labels.length, isMobile.value ? 5 : 12));
 
 const max = computed(() => Math.max(1, ...props.lines.flatMap((line) => [...line.values.values()])));
 const y = (value) => BOTTOM - (value / max.value) * PLOT;

@@ -52,6 +52,11 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         return (patchData.phase_characters?.[phase] ?? []).filter(Boolean);
     }
 
+    function withNote(patch, kind) {
+        const note = patch?.notes?.[kind];
+        return typeof note === 'string' && note ? { note } : {};
+    }
+
     function formatCharacterLabel(characters) {
         return characters.join(' & ');
     }
@@ -209,6 +214,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                         title: label,
                         imgFiles: rumored ? entry.imgs : [characterImg(game, group.characters[0]), ...entry.imgs],
                         confirmed: false,
+                        ...withNote(patch, 'trailer'),
                     };
                 }
             }
@@ -222,6 +228,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         const characters = getPhaseCharacters(patch, phaseNum);
         const version = patch.version;
         const isPhase1 = phaseNum === '1';
+        const note = withNote(patch, isPhase1 ? 'release' : 'second_phase');
         const events = {};
 
         if (characters.length > 1) {
@@ -234,6 +241,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                     title: `${character}`,
                     imgFiles: [characterImg(game, character), ...entry.imgs],
                     confirmed,
+                    ...note,
                 };
             }
         } else if (characters.length === 1) {
@@ -248,6 +256,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                 title: isPhase1 ? `${gameData.abbr} ${version}` : `${gameData.abbr} ${version} 2nd Phase`,
                 imgFiles: [characterImg(game, character), ...entry.imgs],
                 confirmed,
+                ...note,
             };
         } else {
             events[baseKey] = {
@@ -258,6 +267,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                 title: `${gameData.abbr} ${version}${isPhase1 ? '' : ' 2nd Phase'}`,
                 imgFiles: [gameImg(game, version), defaultImg(game)],
                 confirmed,
+                ...note,
             };
         }
 
@@ -312,6 +322,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         for (const entry of timeline.entries) {
             const { patch } = entry;
             const confirmed = patch.special_phase_confirmed ?? true;
+            const note = withNote(patch, 'special_phase');
 
             for (const [index, { date, characters }] of (patch.special_phases ?? []).entries()) {
                 const phaseDate = timeline.secondPhaseAt(date, entry.clock);
@@ -327,6 +338,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                         title,
                         imgFiles: [gameImg(game, patch.version), defaultImg(game)],
                         confirmed,
+                        ...note,
                     };
                     continue;
                 }
@@ -340,6 +352,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                         title: characters.length > 1 ? character : title,
                         imgFiles: [characterImg(game, character), ...entry.imgs],
                         confirmed,
+                        ...note,
                     };
                 }
             }
@@ -370,6 +383,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                 title: `${gameData.abbr} ${successor.version} Trailer`,
                 imgFiles: timeline.imgsFor(successor.version, entry.index + 1),
                 confirmed: true,
+                ...withNote(successor, 'trailer'),
             };
         }
 
@@ -387,7 +401,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
 
             if (!successor) continue;
 
-            const { anchor, distance, week_start_rule, same_day, confirmed } = successorSettings.drip;
+            const { anchor, distance, same_day, confirmed } = successorSettings.drip;
 
             const anchorDate = {
                 patch: entry.start,
@@ -399,11 +413,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
 
             const imgFiles = isDated(successor) ? timeline.imgsFor(successor.version, entry.index + 1) : entry.imgs;
 
-            let base = shiftDate(anchorDate, distance);
-
-            if (week_start_rule) {
-                base = shiftDate(base, -((weekdayOf(base) + 6) % 7));
-            }
+            const base = shiftDate(anchorDate, distance);
 
             for (let dayOffset = 0; dayOffset < (same_day ? 1 : 2); dayOffset++) {
                 dripMarketingDates[`v${successor.version}_drip_day${dayOffset + 1}`] = {
@@ -414,6 +424,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                     title: `${gameData.abbr} ${successor.version} Drip`,
                     imgFiles,
                     confirmed: confirmed ?? null,
+                    ...withNote(successor, 'drip'),
                 };
             }
         }
@@ -421,9 +432,39 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         return dripMarketingDates;
     }
 
+    function livestreamEvent(game, gameData, patch, { date, imgs, confirmed }) {
+        const label = `${gameData.abbr} ${patch.version} Livestream`;
+
+        return {
+            [`v${patch.version}_livestream`]: {
+                date,
+                type: 'livestream',
+                portrait: false,
+                label,
+                title: label,
+                imgFiles: [livestreamImg(game, patch.version), ...imgs],
+                confirmed,
+                ...withNote(patch, 'livestream'),
+            },
+        };
+    }
+
+    function buildFirstLivestream(game, gameData, timeline) {
+        const [first] = timeline.entries;
+        const exactDate = first?.patch.overrides?.livestream?.date;
+
+        if (!exactDate) return {};
+
+        const date = isDateOnly(exactDate)
+            ? timeline.globalAt(exactDate, first.clock.livestreamMinutes)
+            : new Date(exactDate);
+
+        return livestreamEvent(game, gameData, first.patch, { date, imgs: first.imgs, confirmed: true });
+    }
+
     function buildLivestreamEvents(game, gameData, timeline) {
         const now = timeline.now.getTime();
-        const livestreamEvents = {};
+        const livestreamEvents = buildFirstLivestream(game, gameData, timeline);
 
         for (const entry of timeline.entries) {
             const { patch, successor, successorSettings, successorClock, relation, startConfirmed } = entry;
@@ -443,17 +484,15 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                 hasDate && !isDateOnly(exactDate)
                     ? new Date(exactDate)
                     : timeline.globalAt(dateKey, successorClock.livestreamMinutes);
-            const label = `${gameData.abbr} ${successor.version} Livestream`;
 
-            livestreamEvents[`v${successor.version}_livestream`] = {
-                date,
-                type: 'livestream',
-                portrait: false,
-                label,
-                title: label,
-                imgFiles: [livestreamImg(game, successor.version), ...entry.imgs],
-                confirmed: relation < 0 || hasDate || (relation === 0 && date.getTime() - now <= 3 * DAY),
-            };
+            Object.assign(
+                livestreamEvents,
+                livestreamEvent(game, gameData, successor, {
+                    date,
+                    imgs: entry.imgs,
+                    confirmed: relation < 0 || hasDate || (relation === 0 && date.getTime() - now <= 3 * DAY),
+                }),
+            );
         }
 
         return livestreamEvents;
@@ -467,10 +506,11 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         return Object.fromEntries(Object.entries(events).filter(([, event]) => event.date >= cutoff));
     }
 
-    function buildGameSchedule(game, gameData, server, now, previousLivestreams) {
+    function buildGameSchedule(game, gameData, region, now, previousLivestreams) {
         const clock = CLOCKS[game];
+        const server = Object.keys(clock.servers).find((name) => clock.servers[name].region === region);
 
-        if (clock.secondPhase.scope === 'server' && !clock.servers[server]) {
+        if (clock.secondPhase.scope === 'server' && !server) {
             return {};
         }
 
@@ -530,10 +570,10 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         return events;
     }
 
-    function computeScheduleData(server, { now = new Date(), previousLivestreams = true } = {}) {
+    function computeScheduleData(region, { now = new Date(), previousLivestreams = true } = {}) {
         const entries = Object.entries(GAME_CONFIG).map(([game, gameData]) => {
             try {
-                return [game, buildGameSchedule(game, gameData, server, now, previousLivestreams)];
+                return [game, buildGameSchedule(game, gameData, region, now, previousLivestreams)];
             } catch (err) {
                 console.error(`Failed to build ${game} schedule:`, err);
                 return [game, {}];

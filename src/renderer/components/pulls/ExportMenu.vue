@@ -103,9 +103,11 @@ watch(
         color 120ms ease;
 }
 
-.export-option:hover {
-    background: var(--panel-hover);
-    color: var(--text);
+@media (hover: hover) {
+    .export-option:hover {
+        background: var(--panel-hover);
+        color: var(--text);
+    }
 }
 
 .export-option:focus-visible {

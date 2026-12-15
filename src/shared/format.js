@@ -13,11 +13,12 @@ export function thumbnailPath(file) {
     return `${file.slice(0, slash + 1)}thumbs/${file.slice(slash + 1)}`;
 }
 
-export function formatCountdown(ms) {
+export function formatCountdown(ms, estimated = false) {
     const days = Math.floor(ms / DAY);
     const hours = Math.floor((ms % DAY) / HOUR);
     const minutes = Math.floor((ms % HOUR) / MINUTE);
 
+    if (estimated) return days > 0 ? `~${days}d` : '~<1d';
     if (days > 0) return `${days}d ${hours}h`;
     if (hours > 0) return `${hours}h ${minutes}m`;
 

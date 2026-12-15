@@ -1,4 +1,4 @@
-import { DAY, MINUTE, parseClock, shiftDate, toDateKey, zonedInstant } from './serverTime.js';
+import { DAY, MINUTE, localDate, parseClock, shiftDate, toDateKey, zonedInstant } from './serverTime.js';
 import {
     anchoredWindow,
     applyResetWindow,
@@ -25,7 +25,7 @@ const PATCH_DATE = /^(patchStart|secondPhase|patchEnd)([+-]\d+)?$/;
 const PLAIN_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const TIMES = ['dailyReset', 'maintenanceStart', 'maintenanceEnd', 'secondPhase', 'eventStart', 'eventEnd'];
-const CONFIG_KEYS = { eventStart: 'event_start', eventEnd: 'event_end' };
+const ESTIMATE = { minutes: 0, zone: 8, estimated: true };
 
 const KIND_FIELDS = {
     daily: [],
@@ -34,6 +34,11 @@ const KIND_FIELDS = {
     interval: ['anchor', 'intervalDays', 'startTime', 'patchCollision'],
     window: ['startDate', 'endDate', 'startTime', 'endTime'],
 };
+
+const validDate = (value) => typeof value === 'string' && PLAIN_DATE.test(value) && Number.isFinite(Date.parse(value));
+
+const OVERRIDE_KINDS = ['weekly', 'monthly', 'interval'];
+const OVERRIDE_FIELDS = ['days', 'endDate', 'endTime', 'off'];
 
 export function createResetProcessor(GAME_CONFIG, GAME_TASKS) {
     const CLOCKS = new Map();
@@ -64,20 +69,24 @@ export function createResetProcessor(GAME_CONFIG, GAME_TASKS) {
             case 'secondPhase':
                 return scoped(clock.secondPhase);
             case 'eventStart':
-                return scoped(clock.eventStart);
+                return clock.eventStart ? scoped(clock.eventStart) : ESTIMATE;
             case 'eventEnd':
-                return scoped(clock.eventEnd);
+                return clock.eventEnd ? scoped(clock.eventEnd) : ESTIMATE;
             default:
                 return { minutes: server.resetMinutes, zone: server.zone };
         }
     }
 
-    function atLabel(label, time, context) {
+    function resolveAt(label, time, context) {
         const dateKey = toDateKey(label);
         const clock = settingsClock(context.gameName, settingsOn(context.gameConfig, dateKey));
-        const { minutes, zone } = clockFor(time, { ...context, clock });
+        const { minutes, zone, estimated = false } = clockFor(time, { ...context, clock });
 
-        return zonedInstant(dateKey, minutes, zone);
+        return { at: zonedInstant(dateKey, minutes, zone), estimated };
+    }
+
+    function atLabel(label, time, context) {
+        return resolveAt(label, time, context).at;
     }
 
     function windowPatch({ gameConfig, now, reset }) {
@@ -132,15 +141,19 @@ export function createResetProcessor(GAME_CONFIG, GAME_TASKS) {
         const { now, reset } = context;
         const patch = windowPatch(context);
 
-        const last = atLabel(resolveDate(reset.startDate, context, patch), reset.startTime ?? 'eventStart', context);
-        const next = reset.endDate
-            ? atLabel(resolveDate(reset.endDate, context, patch), reset.endTime ?? 'eventEnd', context)
+        const start = resolveAt(resolveDate(reset.startDate, context, patch), reset.startTime ?? 'eventStart', context);
+        const end = reset.endDate
+            ? resolveAt(resolveDate(reset.endDate, context, patch), reset.endTime ?? 'eventEnd', context)
             : null;
+        const last = start.at;
+        const next = end?.at ?? null;
 
         return {
             last,
             next,
             isDisabled: now < last || (next !== null && now >= next),
+            startEstimated: start.estimated,
+            endEstimated: Boolean(end?.estimated),
         };
     }
 
@@ -152,7 +165,62 @@ export function createResetProcessor(GAME_CONFIG, GAME_TASKS) {
         window: getWindow,
     };
 
-    function validateTime(time, taskId, clock) {
+    function cycleTime(reset) {
+        return reset.kind === 'interval' ? (reset.startTime ?? 'dailyReset') : 'dailyReset';
+    }
+
+    function overrideWindow(context, taskId, dateKey, override) {
+        const { reset } = context;
+        const time = cycleTime(reset);
+        const { zone } = clockFor(time, context);
+        const last = atLabel(dateKey, time, context);
+        const natural = RESET_HANDLERS[reset.kind]({
+            ...context,
+            now: last,
+            lastDailyReset: getLastDailyReset(last, context.server),
+        });
+
+        if (override.off) return { last, next: natural.next, isDisabled: true };
+
+        const endDate =
+            override.endDate ??
+            (override.days ? shiftDate(dateKey, override.days) : toDateKey(localDate(natural.next, zone)));
+        const next = atLabel(endDate, override.endTime ?? time, context);
+
+        if (next <= last) {
+            throw new Error(`Task ${taskId}: override ${dateKey} ends before it starts`);
+        }
+
+        return { last, next, isDisabled: false };
+    }
+
+    function applyOverrides(context, taskId, overrides, base) {
+        const { now } = context;
+        const windows = Object.entries(overrides)
+            .map(([dateKey, override]) => overrideWindow(context, taskId, dateKey, override))
+            .sort((a, b) => a.last - b.last);
+
+        windows.slice(1).forEach((window, index) => {
+            if (window.last < windows[index].next) {
+                throw new Error(`Task ${taskId}: overrides overlap`);
+            }
+        });
+
+        const active = windows.find((window) => window.last <= now && now < window.next);
+
+        if (active) return active;
+
+        const ended = windows.findLast((window) => window.next <= now && window.next > base.last);
+        const upcoming = windows.find((window) => window.last > now && window.last < base.next);
+
+        return {
+            ...base,
+            ...(ended && { last: ended.next }),
+            ...(upcoming && { next: upcoming.last }),
+        };
+    }
+
+    function validateTime(time, taskId) {
         if (LITERAL_TIME.test(time)) {
             try {
                 literalTime(time);
@@ -166,13 +234,9 @@ export function createResetProcessor(GAME_CONFIG, GAME_TASKS) {
         if (!TIMES.includes(time)) {
             throw new Error(`Invalid time "${time}" for task: ${taskId}`);
         }
-
-        if (CONFIG_KEYS[time] && !clock[time]) {
-            throw new Error(`Task ${taskId} uses ${time}, but the game has no ${CONFIG_KEYS[time]} setting`);
-        }
     }
 
-    function validateReset(reset, taskId, clock, gameConfig) {
+    function validateReset(reset, taskId, gameConfig) {
         const fail = () => {
             throw new Error(`Invalid reset configuration for task: ${taskId}`);
         };
@@ -187,8 +251,6 @@ export function createResetProcessor(GAME_CONFIG, GAME_TASKS) {
 
         const validWeekday = (value) => Number.isInteger(value) && value >= 0 && value <= 6;
         const validDay = (day) => Number.isInteger(day) && day >= 1 && day <= 31;
-        const validDate = (value) =>
-            typeof value === 'string' && PLAIN_DATE.test(value) && Number.isFinite(Date.parse(value));
         const validWindowDate = (value) => typeof value === 'string' && (PATCH_DATE.test(value) || validDate(value));
 
         if (reset.kind === 'weekly') {
@@ -216,7 +278,7 @@ export function createResetProcessor(GAME_CONFIG, GAME_TASKS) {
                 fail();
             }
 
-            validateTime(reset.startTime ?? 'dailyReset', taskId, clock);
+            validateTime(reset.startTime ?? 'dailyReset', taskId);
         }
 
         if (reset.kind === 'window') {
@@ -224,8 +286,41 @@ export function createResetProcessor(GAME_CONFIG, GAME_TASKS) {
                 throw new Error(`Invalid window dates for task: ${taskId}`);
             }
 
-            validateTime(reset.startTime ?? 'eventStart', taskId, clock);
-            validateTime(reset.endTime ?? 'eventEnd', taskId, clock);
+            validateTime(reset.startTime ?? 'eventStart', taskId);
+            validateTime(reset.endTime ?? 'eventEnd', taskId);
+        }
+    }
+
+    function validateOverrides(task) {
+        const { id: taskId, overrides } = task;
+        const fail = (dateKey = 'list') => {
+            throw new Error(`Invalid override ${dateKey} for task: ${taskId}`);
+        };
+
+        if (!OVERRIDE_KINDS.includes(task.reset.kind)) {
+            throw new Error(`Task ${taskId}: overrides are not used by kind "${task.reset.kind}"`);
+        }
+
+        if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) fail();
+
+        for (const [dateKey, override] of Object.entries(overrides)) {
+            if (!validDate(dateKey) || !override || typeof override !== 'object' || Array.isArray(override)) {
+                fail(dateKey);
+            }
+
+            const keys = Object.keys(override);
+
+            if (!keys.length || keys.some((key) => !OVERRIDE_FIELDS.includes(key))) fail(dateKey);
+
+            if ('off' in override && (override.off !== true || keys.length > 1)) fail(dateKey);
+
+            if ('days' in override && 'endDate' in override) fail(dateKey);
+
+            if ('days' in override && (!Number.isInteger(override.days) || override.days <= 0)) fail(dateKey);
+
+            if ('endDate' in override && (!validDate(override.endDate) || override.endDate <= dateKey)) fail(dateKey);
+
+            if ('endTime' in override) validateTime(override.endTime, taskId);
         }
     }
 
@@ -258,7 +353,8 @@ export function createResetProcessor(GAME_CONFIG, GAME_TASKS) {
                 throw new Error(`Duplicate task ID: ${task.id}`);
             }
 
-            validateReset(task.reset, task.id, CLOCKS.get(gameName), GAME_CONFIG[gameName]);
+            validateReset(task.reset, task.id, GAME_CONFIG[gameName]);
+            if (task.overrides !== undefined) validateOverrides(task);
             tasks.set(task.id, task);
         }
 
@@ -291,7 +387,11 @@ export function createResetProcessor(GAME_CONFIG, GAME_TASKS) {
         }
 
         const reset = definition.reset;
-        const resetWindow = RESET_HANDLERS[reset.kind]({ ...context, reset });
+        const resetContext = { ...context, reset };
+        const baseWindow = RESET_HANDLERS[reset.kind](resetContext);
+        const resetWindow = definition.overrides
+            ? applyOverrides(resetContext, taskId, definition.overrides, baseWindow)
+            : baseWindow;
         const { last, next } = resetWindow;
 
         if (!Number.isFinite(last?.getTime())) {
@@ -310,6 +410,8 @@ export function createResetProcessor(GAME_CONFIG, GAME_TASKS) {
         task.duration = 0;
         task.nextReset = 0;
         task.startsIn = null;
+        task.startEstimated = false;
+        task.endEstimated = false;
         task.isCompleted = false;
     }
 

@@ -198,7 +198,7 @@ export function compileGameClock(name, game) {
         const zone = readZone(server, serverName);
         const resetMinutes = parseClock(server.daily_reset ?? game.daily_reset, `${name} ${serverName} daily_reset`);
 
-        servers[serverName] = { zone, resetMinutes };
+        servers[serverName] = { zone, resetMinutes, region: server.region ?? serverName };
     }
 
     return {

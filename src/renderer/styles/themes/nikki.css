@@ -40,6 +40,16 @@
 
     --accent-deep: #b9506a;
     --lace: #fdf4f5;
+
+    --galaxy-nebula-1: #e07e93;
+    --galaxy-nebula-2: #f4a6bd;
+    --galaxy-nebula-3: #ffc2d1;
+    --galaxy-nebula-4: #c98bd8;
+    --galaxy-nebula-5: #f78fb0;
+    --galaxy-nebula-6: #ffd6e2;
+    --galaxy-dust: #e5c9ce;
+    --galaxy-glow: #f4b6c2;
+    --galaxy-mid: #e07e93;
 }
 
 .theme-swatch.nikki {
@@ -204,4 +214,27 @@
     background: url('../../../assets/themes/nikki/paw.webp') no-repeat center / auto min(65px, 65%);
     opacity: 0.45;
     pointer-events: none;
+}
+
+.nikki .coin-flip,
+.nikki .coin-flip.won {
+    position: relative;
+    border: 0;
+    border-radius: 0;
+    background: none;
+}
+
+.nikki .coin-flip::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    background: var(--muted);
+    -webkit-mask: url('../../../assets/themes/nikki/star-outline.webp') no-repeat center / contain;
+    mask: url('../../../assets/themes/nikki/star-outline.webp') no-repeat center / contain;
+}
+
+.nikki .coin-flip.won::before {
+    background: url('../../../assets/themes/nikki/star-pink.webp') no-repeat center / contain;
+    -webkit-mask: none;
+    mask: none;
 }

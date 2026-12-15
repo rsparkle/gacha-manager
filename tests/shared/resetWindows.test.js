@@ -83,6 +83,8 @@ describe('applyResetWindow', () => {
             duration: 24 * 3_600_000,
             nextReset: 12 * 3_600_000,
             startsIn: null,
+            startEstimated: false,
+            endEstimated: false,
             isCompleted: false,
         });
     });

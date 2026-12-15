@@ -1,9 +1,12 @@
 import { useAccounts } from './useAccounts.js';
 import { useNotification } from './useNotification.js';
+import { useSettings } from './useSettings.js';
+import { scheduleGamesWith } from '../../shared/settings.js';
 
 export function useAccountActions({ selectedGame, selectedAccount, selectedGameName, selectedAccountId }) {
     const { gameConfig, insertAccounts, updateAccount } = useAccounts();
     const { createNotification } = useNotification();
+    const { settings, saveSettings } = useSettings();
 
     const run = async (action, successMessage, duration = 1000) => {
         try {
@@ -33,7 +36,22 @@ export function useAccountActions({ selectedGame, selectedAccount, selectedGameN
         return account;
     };
 
-    const addGame = (game) => createAccount(game.name, defaultServer(game));
+    const showOnSchedule = (game) => {
+        const shown = scheduleGamesWith(settings.value.scheduleGames, game);
+
+        if (!shown) return;
+
+        settings.value.scheduleGames = shown;
+        saveSettings(true);
+    };
+
+    const addGame = async (game) => {
+        const account = await createAccount(game.name, defaultServer(game));
+
+        if (account) showOnSchedule(game);
+
+        return account;
+    };
 
     const addAccount = () =>
         createAccount(selectedGame.value.name, selectedAccount.value?.server ?? defaultServer(selectedGame.value));

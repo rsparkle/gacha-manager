@@ -1,12 +1,19 @@
 import { ref } from 'vue';
+import { BREAKPOINTS } from '../breakpoints.js';
 
-export const MOBILE_QUERY = '(max-width: 640px)';
+const watchQuery = (media) => {
+    const query = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(media) : null;
+    const matches = ref(query?.matches ?? false);
 
-const query = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(MOBILE_QUERY) : null;
-const isMobile = ref(query?.matches ?? false);
+    query?.addEventListener('change', (event) => {
+        matches.value = event.matches;
+    });
 
-query?.addEventListener('change', (event) => {
-    isMobile.value = event.matches;
-});
+    return matches;
+};
 
-export const useIsMobile = () => ({ isMobile });
+const isMobile = watchQuery(BREAKPOINTS.mobile);
+const isNarrow = watchQuery(BREAKPOINTS.narrow);
+const isShort = watchQuery(BREAKPOINTS.short);
+
+export const useIsMobile = () => ({ isMobile, isNarrow, isShort });

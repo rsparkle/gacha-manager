@@ -1,37 +1,39 @@
 [data-theme='miyabi'],
 .miyabi {
-    --bg: #08090c;
-    --panel: #0f1014;
-    --panel-hover: #15171d;
+    --bg: #070b14;
+    --panel: #0c1220;
+    --panel-hover: #111a2c;
     --panel-selected: #0f2350;
-    --card-solid: #121318;
-    --card-solid-hover: #171920;
-    --task-bg: #0b0c10;
+    --card-solid: #0f1626;
+    --card-solid-hover: #141d31;
+    --task-bg: #0a0f1a;
     --hero-bg: #0a1530;
-    --hero-fade: rgba(8, 9, 12, 0.76);
-    --tasks-overlay: rgba(4, 5, 7, 0.76);
-    --bar-bg: #050608;
+    --hero-fade: rgba(7, 11, 20, 0.76);
+    --tasks-overlay: rgba(4, 6, 12, 0.76);
+    --bar-bg: #050810;
 
-    --border: #22242c;
+    --border: #1c2536;
     --border-hover: #1f5fd6;
-    --border-selected: #2d8cff;
+    --border-selected: #4aa3ff;
 
     --text: #eef2f8;
     --muted: #8a8f9c;
     --muted2: #b9bfcc;
 
-    --accent: #2d8cff;
+    --accent: #4aa3ff;
     --accent-hover: #5cd6ff;
-    --accent-glow: rgba(45, 140, 255, 0.24);
-    --task-progress: #2d8cff;
-    --check-fg: #08090c;
+    --accent-glow: rgba(74, 163, 255, 0.24);
+    --task-progress: #4aa3ff;
+    --check-fg: #070b14;
     --pill-active-bg: #0f2350;
+    --chart-bar: color-mix(in srgb, #6cb8ff 72%, transparent);
+    --chart-bar-active: #5cd6ff;
 
     --scrollbar-thumb: #1f6bff;
     --scrollbar-thumb-hover: #5cd6ff;
-    --scrollbar-track: #08090c;
+    --scrollbar-track: #070b14;
 
-    --titlebar-bg: #050608;
+    --titlebar-bg: #050810;
     --titlebar-symbol: #b9bfcc;
 
     --done: #5fd39a;
@@ -40,10 +42,20 @@
 
     --orb: #5cd6ff;
     --slash: #5cd6ff;
+
+    --galaxy-nebula-1: #4aa3ff;
+    --galaxy-nebula-2: #7fc4ff;
+    --galaxy-nebula-3: #b9e3ff;
+    --galaxy-nebula-4: #4a5cff;
+    --galaxy-nebula-5: #9fb6ff;
+    --galaxy-nebula-6: #e6f3ff;
+    --galaxy-dust: #b9bfcc;
+    --galaxy-glow: #7fc4ff;
+    --galaxy-mid: #5cd6ff;
 }
 
 .theme-swatch.miyabi {
-    background: #2d8cff;
+    background: #4aa3ff;
 }
 
 .miyabi .hero::before {
@@ -137,4 +149,29 @@
 
 .miyabi .schedule-event-tooltip {
     border-radius: 3px;
+}
+
+.miyabi .coin-flip,
+.miyabi .coin-flip.won {
+    position: relative;
+    border: 0;
+    border-radius: 0;
+    background: none;
+}
+
+.miyabi .coin-flip::before {
+    content: '';
+    position: absolute;
+    top: -2px;
+    bottom: -2px;
+    left: 50%;
+    width: 6px;
+    margin-left: -3px;
+    border: 1.5px solid var(--muted);
+    transform: skewX(-20deg);
+}
+
+.miyabi .coin-flip.won::before {
+    border-color: var(--slash);
+    background: var(--slash);
 }

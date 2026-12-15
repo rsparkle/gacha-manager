@@ -65,6 +65,7 @@
 <script setup>
 import { computed } from 'vue';
 import { columnLayout, valueTicks } from '../../lib/chartScale.js';
+import { useIsMobile } from '../../composables/useIsMobile.js';
 import { monthPeriods } from '../../../shared/pulls/insights.js';
 import { formatPulls } from '../../../shared/pulls/format.js';
 
@@ -92,8 +93,10 @@ const months = computed(() => {
     }));
 });
 
-const dense = computed(() => months.value.length > 24);
-const layout = computed(() => columnLayout(months.value.length, 12));
+const { isMobile } = useIsMobile();
+
+const dense = computed(() => months.value.length > (isMobile.value ? 8 : 24));
+const layout = computed(() => columnLayout(months.value.length, isMobile.value ? 5 : 12));
 const barWidth = computed(() => Math.min(layout.value.width * 0.6, 8));
 
 const totals = computed(() =>

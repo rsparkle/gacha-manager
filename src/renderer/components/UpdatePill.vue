@@ -145,8 +145,10 @@ onUnmounted(() => {
     cursor: pointer;
 }
 
-.update-pill-btn:hover {
-    background: var(--accent-hover);
+@media (hover: hover) {
+    .update-pill-btn:hover {
+        background: var(--accent-hover);
+    }
 }
 
 .update-pill-close {
@@ -161,9 +163,11 @@ onUnmounted(() => {
     cursor: pointer;
 }
 
-.update-pill-close:hover {
-    background: var(--panel-hover);
-    color: var(--text);
+@media (hover: hover) {
+    .update-pill-close:hover {
+        background: var(--panel-hover);
+        color: var(--text);
+    }
 }
 
 .update-pill-enter-active,

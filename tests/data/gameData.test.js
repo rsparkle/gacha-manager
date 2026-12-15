@@ -45,7 +45,7 @@ function simulateResets(gameName, serverName) {
     const game = config[gameName];
     const processor = createResetProcessor({ [gameName]: game }, { [gameName]: tasks[gameName] });
     const server = compileGameClock(gameName, game).servers[serverName];
-    const definitions = new Map(tasks[gameName].tasks.map((task) => [task.id, task.reset]));
+    const definitions = new Map(tasks[gameName].tasks.map((task) => [task.id, task]));
     const lastNext = new Map();
     const problems = [];
     const start = now.getTime() - 30 * DAY;
@@ -73,9 +73,9 @@ function simulateResets(gameName, serverName) {
             check(task.nextReset > 0 && task.nextReset <= task.duration, `${where}: next reset outside its window`);
 
             const next = new Date(time + task.nextReset);
-            const reset = definitions.get(task.id);
+            const { reset, overrides } = definitions.get(task.id);
 
-            if (['daily', 'weekly', 'monthly'].includes(reset.kind)) {
+            if (['daily', 'weekly', 'monthly'].includes(reset.kind) && !overrides) {
                 check(
                     wallMinutes(next, server.zone) === server.resetMinutes,
                     `${where}: resets at ${localDate(next, server.zone).toISOString()} server time`,
@@ -89,14 +89,14 @@ function simulateResets(gameName, serverName) {
                 );
             }
 
-            if (reset.kind === 'weekly') {
+            if (reset.kind === 'weekly' && !overrides) {
                 const weekday = reset.weekday ?? game.weekly_reset_weekday;
 
                 check(localDate(next, server.zone).getUTCDay() === weekday, `${where}: resets on the wrong weekday`);
                 check(Math.abs(task.duration - 7 * DAY) <= HOUR, `${where}: week lasts ${task.duration / HOUR}h`);
             }
 
-            if (reset.kind === 'interval' && !reset.patchCollision) {
+            if (reset.kind === 'interval' && !reset.patchCollision && !overrides) {
                 check(
                     Math.abs(task.duration - reset.intervalDays * DAY) <= HOUR,
                     `${where}: cycle lasts ${task.duration / HOUR}h`,
@@ -192,7 +192,9 @@ describe(`game data from ${source}`, () => {
             });
 
             it.runIf(clock.secondPhase.scope === 'server')('has the schedule servers', () => {
-                expect(Object.keys(game.servers)).toEqual(expect.arrayContaining(SCHEDULE_SERVERS));
+                const regions = Object.values(clock.servers).map((server) => server.region);
+
+                expect(regions).toEqual(expect.arrayContaining(SCHEDULE_SERVERS));
             });
 
             it('patches', () => {
@@ -207,9 +209,19 @@ describe(`game data from ${source}`, () => {
 
                     expect(patch.version, key).toMatch(/^\d+\.\d+$/);
 
+                    for (const [kind, note] of Object.entries(patch.notes ?? {})) {
+                        expect(
+                            ['release', 'second_phase', 'special_phase', 'livestream', 'drip', 'trailer'],
+                            `${key} note`,
+                        ).toContain(kind);
+                        expect(typeof note === 'string' && note.length > 0, `${key} ${kind} note`).toBe(true);
+                    }
+
                     if (!isDated(patch)) {
                         expect(
-                            Object.keys(patch).filter((field) => !['phase_characters', 'show_patch', 'overrides'].includes(field)),
+                            Object.keys(patch).filter(
+                                (field) => !['phase_characters', 'show_patch', 'overrides', 'notes'].includes(field),
+                            ),
                             key,
                         ).toEqual(['version']);
 

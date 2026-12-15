@@ -50,6 +50,18 @@ textarea {
     --task-progress: #dcdce2;
     --check-fg: #0f0f11;
     --pill-active-bg: #303038;
+    --chart-bar: color-mix(in srgb, var(--accent) 55%, transparent);
+    --chart-bar-active: var(--accent);
+
+    --galaxy-nebula-1: #3fd6c6;
+    --galaxy-nebula-2: #f06fa0;
+    --galaxy-nebula-3: #4aa3ff;
+    --galaxy-nebula-4: #f2b53a;
+    --galaxy-nebula-5: #9085e9;
+    --galaxy-nebula-6: #5be08a;
+    --galaxy-dust: #aab6d6;
+    --galaxy-glow: #93b6ff;
+    --galaxy-mid: #b59cff;
 
     --scrollbar-thumb: #45454d;
     --scrollbar-thumb-hover: #5a5a64;
@@ -162,11 +174,13 @@ textarea {
     padding: 4px 12px;
 }
 
-.view-btn:hover,
-.theme-btn:hover,
-.settings-btn:hover {
-    background: var(--panel-hover);
-    color: var(--text);
+@media (hover: hover) {
+    .view-btn:hover,
+    .theme-btn:hover,
+    .settings-btn:hover {
+        background: var(--panel-hover);
+        color: var(--text);
+    }
 }
 
 .view-btn.active,
@@ -317,7 +331,7 @@ textarea {
     height: 0;
 }
 
-@media (max-width: 640px) {
+@media (--mobile) {
     .app-bar {
         padding: 0 10px;
         gap: 8px;
@@ -394,10 +408,16 @@ textarea {
         color 120ms ease;
 }
 
-.hint-badge:hover,
 .hint-badge:focus-visible {
     border-color: var(--accent);
     color: var(--accent);
+}
+
+@media (hover: hover) {
+    .hint-badge:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

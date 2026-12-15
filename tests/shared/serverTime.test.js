@@ -225,9 +225,9 @@ describe('compileGameClock', () => {
             eventStart: { minutes: 600, scope: 'server' },
             eventEnd: { minutes: 239, scope: 'server' },
             servers: {
-                America: { zone: -5, resetMinutes: 240 },
-                Europe: { zone: 1, resetMinutes: 240 },
-                Asia: { zone: 8, resetMinutes: 240 },
+                America: { zone: -5, resetMinutes: 240, region: 'America' },
+                Europe: { zone: 1, resetMinutes: 240, region: 'Europe' },
+                Asia: { zone: 8, resetMinutes: 240, region: 'Asia' },
             },
         });
     });

@@ -56,8 +56,7 @@ export const BASE_GAME = {
     drip: {
         anchor: 'patch',
         time: '12:00',
-        week_start_rule: true,
-        distance: 7,
+        distance: 5,
         same_day: false,
         confirmed: true,
     },

@@ -141,6 +141,8 @@ describe('computeCustomTask with a reset rule', () => {
             last_completed: null,
             ended: false,
             startsIn: null,
+            startEstimated: false,
+            endEstimated: false,
             isDisabled: false,
             isCompleted: false,
             duration: 25 * HOUR,

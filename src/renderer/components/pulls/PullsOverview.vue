@@ -6,9 +6,9 @@
                     <tr>
                         <th scope="col" />
                         <th v-for="column in columns" :key="column.game.name" scope="col">
-                            <span class="overview-game">
+                            <span class="overview-game" :title="column.game.name">
                                 <img v-if="icons[column.game.name]" :src="icons[column.game.name]" alt="" />
-                                {{ column.game.name }}
+                                <span class="overview-game-name">{{ column.game.name }}</span>
                             </span>
                             <select
                                 v-if="column.accounts.length > 1"
@@ -42,7 +42,9 @@
             </table>
         </section>
 
-        <section v-if="columns.some((column) => column.stats)" class="dash-section">
+        <PullsEmpty v-if="loaded && !hasStats">No pulls imported yet</PullsEmpty>
+
+        <section v-if="hasStats" class="dash-section">
             <header class="dash-head">
                 <h3 class="dash-title">Pulls over time</h3>
                 <select v-model="pullsScope" class="pulls-select">
@@ -63,10 +65,10 @@
                 </select>
             </div>
             <OverviewPulls v-if="pullSeries.length" :series="pullSeries" />
-            <p v-else class="pulls-content-empty">No pulls on {{ pullsScopeInfo.label.toLowerCase() }} banners yet</p>
+            <PullsEmpty v-else>No pulls on {{ pullsScopeInfo.label.toLowerCase() }} banners yet</PullsEmpty>
         </section>
 
-        <section v-if="columns.some((column) => column.stats)" class="dash-section">
+        <section v-if="hasStats" class="dash-section">
             <header class="dash-head">
                 <h3 class="dash-title">Luck line</h3>
                 <select v-model="luckScope" class="pulls-select">
@@ -79,8 +81,15 @@
                     </li>
                 </ul>
             </header>
+            <div v-if="multiAccount" class="overview-subrow">
+                <select v-model="luckAccounts" class="pulls-select">
+                    <option v-for="option in ACCOUNT_SCOPES" :key="option.id" :value="option.id">
+                        {{ option.label }}
+                    </option>
+                </select>
+            </div>
             <OverviewLuck v-if="luckLines.length" :lines="luckLines" />
-            <p v-else class="pulls-content-empty">No pulls on {{ activeScope.label.toLowerCase() }} banners yet</p>
+            <PullsEmpty v-else>No pulls on {{ activeScope.label.toLowerCase() }} banners yet</PullsEmpty>
         </section>
 
         <section v-if="savingsCharts.length" class="dash-section">
@@ -107,13 +116,22 @@
 
 <script setup>
 import { computed, reactive, ref, shallowRef, watch } from 'vue';
+import PullsEmpty from './PullsEmpty.vue';
 import OverviewLuck from './OverviewLuck.vue';
 import OverviewPulls from './OverviewPulls.vue';
 import OverviewSavings from './OverviewSavings.vue';
 import HoverHint from '../HoverHint.vue';
 import { usePulls } from '../../composables/usePulls.js';
 import { PULL_ADAPTERS } from '../../../shared/pulls/index.js';
-import { analyzeFor, coinRecord, luckSeries, patchStarts, rulesOf, topsOf } from '../../../shared/pulls/insights.js';
+import {
+    analyzeFor,
+    coinRecord,
+    luckSeries,
+    mergeLuck,
+    patchStarts,
+    rulesOf,
+    topsOf,
+} from '../../../shared/pulls/insights.js';
 import { groupOf, holds, isLimited, mainBanner, sharesPity } from '../../../shared/pulls/banners.js';
 import { averagePity, standardMatcher } from '../../../shared/pulls/pity.js';
 import { formatPercent, rankName } from '../../../shared/pulls/format.js';
@@ -168,6 +186,7 @@ const luckScope = ref('all');
 const activeScope = computed(() => scopes.value.find((scope) => scope.id === luckScope.value));
 const pullsScope = ref('all');
 const pullsAccounts = ref('selected');
+const luckAccounts = ref('selected');
 
 const accountIds = reactive({});
 const entries = shallowRef({});
@@ -183,9 +202,11 @@ const keyFor = (game, account) => `${game.name}:${account?.uid ?? ''}`;
 const keyOf = (game) => keyFor(game, accountFor(game));
 const accountsFor = (game, which) => (which === 'all' ? withUid(game) : [accountFor(game)].filter(Boolean));
 
+const loadScope = computed(() => ([pullsAccounts.value, luckAccounts.value].includes('all') ? 'all' : 'selected'));
+
 const wanted = computed(() =>
     props.games.flatMap((game) =>
-        accountsFor(game, pullsAccounts.value).map((account) => ({ game, account, key: keyFor(game, account) })),
+        accountsFor(game, loadScope.value).map((account) => ({ game, account, key: keyFor(game, account) })),
     ),
 );
 
@@ -309,6 +330,10 @@ const columns = computed(() =>
     })),
 );
 
+const hasStats = computed(() => columns.value.some((column) => column.stats));
+
+const loaded = computed(() => wanted.value.every((item) => item.key in entries.value));
+
 const colorOf = (game) => props.gameConfig?.[game.name]?.color ?? 'var(--accent)';
 
 const monthsFor = (game) => {
@@ -339,14 +364,15 @@ const multiAccount = computed(() => props.games.some((game) => withUid(game).len
 const pullsScopeInfo = computed(() => scopes.value.find((scope) => scope.id === pullsScope.value));
 
 const luckLines = computed(() =>
-    columns.value
-        .filter((column) => column.stats)
-        .map((column) => ({
-            name: column.game.name,
-            color: colorOf(column.game),
-            ...luckFor(column.stats, luckScope.value),
-        }))
-        .filter((line) => line.points.length),
+    props.games.flatMap((game) => {
+        const lines = accountsFor(game, luckAccounts.value)
+            .map((account) => analyses.value.get(keyFor(game, account)))
+            .filter(Boolean)
+            .map((data) => luckFor(data, luckScope.value))
+            .filter((line) => line.points.length);
+
+        return lines.length ? [{ name: game.name, color: colorOf(game), ...mergeLuck(lines) }] : [];
+    }),
 );
 
 const accountShade = (game, index) => {

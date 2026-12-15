@@ -83,9 +83,11 @@
         color 120ms ease;
 }
 
-.btn-favorite:hover {
-    background: var(--panel-hover);
-    color: var(--text);
+@media (hover: hover) {
+    .btn-favorite:hover {
+        background: var(--panel-hover);
+        color: var(--text);
+    }
 }
 
 .btn-favorite.active {
@@ -126,9 +128,11 @@
     font-size: 12px;
 }
 
-.account-tab:hover,
-.account-tab-add:hover {
-    color: var(--text);
+@media (hover: hover) {
+    .account-tab:hover,
+    .account-tab-add:hover {
+        color: var(--text);
+    }
 }
 
 .account-tab.active {
@@ -176,12 +180,21 @@
         background-color 120ms ease,
         border-color 120ms ease,
         color 120ms ease;
+    -webkit-tap-highlight-color: transparent;
 }
 
-.add-game:hover {
+.add-game:active {
     background: var(--panel-hover);
     border-color: var(--accent);
     color: var(--text);
+}
+
+@media (hover: hover) {
+    .add-game:hover {
+        background: var(--panel-hover);
+        border-color: var(--accent);
+        color: var(--text);
+    }
 }
 
 .add-game-short {
@@ -214,9 +227,11 @@
     border-bottom: 0;
 }
 
-.game-picker-item:hover {
-    background: var(--panel-hover);
-    color: var(--text);
+@media (hover: hover) {
+    .game-picker-item:hover {
+        background: var(--panel-hover);
+        color: var(--text);
+    }
 }
 
 .popover-enter-active,
@@ -287,10 +302,43 @@
     object-fit: cover;
 }
 
-.game-empty-btn:hover {
-    background: var(--panel-hover);
-    border-color: var(--accent);
-    color: var(--text);
+@media (hover: hover) {
+    .game-empty-btn:hover {
+        background: var(--panel-hover);
+        border-color: var(--accent);
+        color: var(--text);
+    }
+}
+
+.sidebar--compact .add-game {
+    height: 40px;
+    padding: 0;
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 18px;
+}
+
+.sidebar--compact .add-game-text {
+    display: none;
+}
+
+.sidebar--compact .add-game-short {
+    display: block;
+}
+
+.sidebar--compact .game-picker {
+    width: max-content;
+    min-width: 200px;
+    max-height: 60dvh;
+    overflow-y: auto;
+}
+
+.sidebar--rail .add-game-wrapper {
+    margin: 14px 8px 0;
+}
+
+.sidebar--rail .game-picker {
+    right: auto;
 }
 
 .btn-favorite:focus-visible,
@@ -303,7 +351,7 @@
     outline-offset: -2px;
 }
 
-@media (max-width: 640px) {
+@media (--mobile) {
     .main,
     .main-inner {
         flex: none;
@@ -373,19 +421,6 @@
 
     .add-game {
         width: 40px;
-        height: 40px;
-        padding: 0;
-        border-radius: 8px;
-        font-family: var(--font-mono);
-        font-size: 18px;
-    }
-
-    .add-game-text {
-        display: none;
-    }
-
-    .add-game-short {
-        display: block;
     }
 
     .game-picker {
@@ -393,11 +428,7 @@
         right: 0;
         bottom: auto;
         left: auto;
-        width: max-content;
-        min-width: 200px;
         max-width: calc(100vw - 16px);
-        max-height: 60dvh;
-        overflow-y: auto;
     }
 
     .game-picker-item {

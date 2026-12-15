@@ -1,7 +1,5 @@
 <template>
     <div class="pulls-stats">
-        <p v-if="!pulls.length" class="pulls-content-empty">No pulls on the selected banners yet</p>
-
         <section class="dash-section">
             <header class="dash-head badge-head">
                 <BadgeGrid :badges="badges" />
@@ -10,6 +8,8 @@
                 </span>
             </header>
         </section>
+
+        <PullsEmpty v-if="!pulls.length">No pulls on the selected banners yet</PullsEmpty>
 
         <template v-if="pulls.length">
             <section class="dash-section">
@@ -87,7 +87,12 @@
                         <DashStats v-if="chartTab.id === 'histogram' && softStats" :stats="softStats" />
                         <BannerSelect v-model="trailBannerId" :banners="trailOptions" />
                     </div>
-                    <div v-else-if="chartTab.id === 'luck'" class="dash-actions">
+                    <div
+                        v-else-if="chartTab.id === 'luck'"
+                        class="dash-actions"
+                        :class="{ 'has-sticker': luckSticker }"
+                    >
+                        <img v-if="luckSticker" :src="luckSticker" class="luck-sticker" alt="" />
                         <DashStats :stats="luckStats" />
                         <LuckGuide :banners="banners" />
                     </div>
@@ -206,6 +211,7 @@
 
 <script setup>
 import { computed, ref } from 'vue';
+import PullsEmpty from './PullsEmpty.vue';
 import BadgeGrid from './BadgeGrid.vue';
 import BadgeGuide from './BadgeGuide.vue';
 import BannerSelect from './BannerSelect.vue';
@@ -235,6 +241,7 @@ import { SUMMARY_ROWS, chartTabsFor, formatPercent, luckPhrase } from '../../../
 import { badgeGuide, earnBadges } from '../../../shared/pulls/badges.js';
 import { isLimited } from '../../../shared/pulls/banners.js';
 import { useSettings } from '../../composables/useSettings.js';
+import { themeAsset } from '../../themes.js';
 import { useElementWidth } from '../../composables/useElementWidth.js';
 import { usePicked } from '../../composables/usePicked.js';
 import { usePullGame } from '../../composables/usePullGame.js';
@@ -358,6 +365,14 @@ const luckStats = computed(() => {
     const now = luck.value.at(-1)?.value ?? 0;
 
     return [{ label: luckPhrase(now), value: Math.abs(Math.round(now)) }];
+});
+
+const luckSticker = computed(() => {
+    const now = Math.round(luck.value.at(-1)?.value ?? 0);
+
+    if (!now) return null;
+
+    return themeAsset(settings.value.theme, now > 0 ? 'notification_success' : 'notification_error');
 });
 
 const plannable = (banner) => isLimited(banner) && Boolean(banner.rule?.hard);

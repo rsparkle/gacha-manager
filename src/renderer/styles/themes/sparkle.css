@@ -37,6 +37,16 @@
     --done: #63b878;
     --urgent: #f2a541;
     --danger: #ff8f8f;
+
+    --galaxy-nebula-1: #ff526e;
+    --galaxy-nebula-2: #c2185b;
+    --galaxy-nebula-3: #ff8a65;
+    --galaxy-nebula-4: #f2b53a;
+    --galaxy-nebula-5: #b0304a;
+    --galaxy-nebula-6: #ffb3c1;
+    --galaxy-dust: #d8a4b0;
+    --galaxy-glow: #ff8aa0;
+    --galaxy-mid: #ff6f8f;
 }
 
 .theme-swatch.sparkle {
@@ -89,4 +99,38 @@
     height: 20px;
     transform: translateY(-50%) rotate(-12deg);
     background: url('../../../assets/themes/sparkle/mask-icon.webp') no-repeat center / contain;
+}
+
+.sparkle .coin-flip,
+.sparkle .coin-flip.won {
+    position: relative;
+    border: 0;
+    border-radius: 0;
+    background: none;
+}
+
+.sparkle .coin-flip::before {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    background: url('../../../assets/themes/sparkle/mask-1.webp') no-repeat center / contain;
+    opacity: 0.3;
+    filter: grayscale(1) brightness(0.5);
+}
+
+.sparkle .coin-flip:nth-child(4n + 2)::before {
+    background-image: url('../../../assets/themes/sparkle/mask-2.webp');
+}
+
+.sparkle .coin-flip:nth-child(4n + 3)::before {
+    background-image: url('../../../assets/themes/sparkle/mask-3.webp');
+}
+
+.sparkle .coin-flip:nth-child(4n + 4)::before {
+    background-image: url('../../../assets/themes/sparkle/mask-4.webp');
+}
+
+.sparkle .coin-flip.won::before {
+    opacity: 1;
+    filter: none;
 }

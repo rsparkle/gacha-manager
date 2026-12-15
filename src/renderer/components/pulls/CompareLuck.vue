@@ -40,6 +40,7 @@
 import { computed } from 'vue';
 import { linePath } from '../../lib/chartPath.js';
 import { labelFilter, luckScale } from '../../lib/chartScale.js';
+import { useIsMobile } from '../../composables/useIsMobile.js';
 import { luckSummary, signed } from '../../../shared/pulls/format.js';
 
 const props = defineProps({
@@ -54,10 +55,14 @@ const HEIGHT = BOTTOM + 30;
 
 const n = computed(() => Math.max(1, props.periods.length));
 
-const edge = (i) => 2 + (i * 88) / n.value;
+const { isMobile } = useIsMobile();
+
+const width = computed(() => (isMobile.value ? 80 : 88));
+
+const edge = (i) => 2 + (i * width.value) / n.value;
 const center = (i) => (edge(i) + edge(i + 1)) / 2;
 
-const showLabel = computed(() => labelFilter(n.value, 16));
+const showLabel = computed(() => labelFilter(n.value, isMobile.value ? 6 : 16));
 
 const steps = computed(() =>
     props.sides.map((side) => {

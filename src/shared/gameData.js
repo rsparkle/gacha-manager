@@ -1,6 +1,6 @@
 export const ASSETS_BASE = 'https://rsparkle.github.io/gacha-manager-assets';
 
-export const GAME_CONFIG_VERSION = 3;
+export const GAME_CONFIG_VERSION = 4;
 export const GAME_TASKS_VERSION = 1;
 export const INDEPENDENT_EVENTS_VERSION = 1;
 export const ASSETS_MANIFEST_VERSION = 1;

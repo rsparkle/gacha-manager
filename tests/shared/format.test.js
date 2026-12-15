@@ -74,6 +74,15 @@ describe('formatCountdown', () => {
     ])('%i ms -> %s', (ms, text) => {
         expect(formatCountdown(ms)).toBe(text);
     });
+
+    it.each([
+        [0, '~<1d'],
+        [DAY - 1, '~<1d'],
+        [DAY, '~1d'],
+        [3 * DAY + 23 * HOUR, '~3d'],
+    ])('estimated %i -> %s', (ms, text) => {
+        expect(formatCountdown(ms, true)).toBe(text);
+    });
 });
 
 describe('formatDuration', () => {

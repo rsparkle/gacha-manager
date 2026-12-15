@@ -87,9 +87,22 @@
             </p>
         </template>
 
-        <p v-if="busy && progress" class="dialog-text import-progress" aria-live="polite">
-            {{ progress.banner }}: {{ formatPulls(progress.count) }} found
-        </p>
+        <div v-if="busy && source === 'cache'" class="import-status">
+            <img v-if="loadingSticker" :src="loadingSticker" class="import-sticker" alt="" />
+            <ul class="import-banners" aria-live="polite">
+                <li v-for="row in bannerRows" :key="row.label" class="import-banner" :class="row.state">
+                    <span class="import-banner-label">{{ row.label }}</span>
+                    <span v-if="row.state === 'done'" class="import-banner-status">
+                        <span class="import-banner-check" aria-hidden="true">✓</span>
+                        {{ formatPulls(row.count) }}
+                    </span>
+                    <span v-else-if="row.state === 'active'" class="import-banner-status">
+                        {{ formatPulls(row.count) }}…
+                    </span>
+                    <span v-else class="import-banner-status">waiting</span>
+                </li>
+            </ul>
+        </div>
     </BaseDialog>
 </template>
 
@@ -101,6 +114,8 @@ import InfoHint from '../InfoHint.vue';
 import { PULL_ADAPTERS } from '../../../shared/pulls/index.js';
 import { importersFor } from '../../../shared/pulls/importers/index.js';
 import { formatPulls } from '../../../shared/pulls/format.js';
+import { useSettings } from '../../composables/useSettings.js';
+import { themeAsset } from '../../themes.js';
 
 const props = defineProps({
     open: { type: Boolean, default: false },
@@ -146,6 +161,53 @@ const fileLabel = computed(() => {
 
 const canImport = computed(() => (source.value === 'cache' ? canReadCache.value : files.value.length > 0));
 
+const { settings } = useSettings();
+
+const loadingSticker = computed(() => themeAsset(settings.value.theme, 'loading'));
+
+const done = ref({});
+const current = ref(null);
+
+const resetBanners = () => {
+    done.value = {};
+    current.value = null;
+};
+
+const finishCurrent = () => {
+    if (current.value) done.value = { ...done.value, [current.value.banner]: current.value.count };
+};
+
+watch(
+    () => props.progress,
+    (progress) => {
+        if (!progress) {
+            finishCurrent();
+            current.value = null;
+            return;
+        }
+
+        if (progress.banner !== current.value?.banner) finishCurrent();
+
+        current.value = { banner: progress.banner, count: progress.count };
+    },
+);
+
+watch(
+    () => props.busy,
+    (busy, wasBusy) => {
+        if (busy && !wasBusy) resetBanners();
+    },
+);
+
+const bannerRows = computed(() =>
+    (adapter.value.banners ?? []).map(({ label }) => {
+        if (label in done.value) return { label, state: 'done', count: done.value[label] };
+        if (label === current.value?.banner) return { label, state: 'active', count: current.value.count };
+
+        return { label, state: 'waiting' };
+    }),
+);
+
 watch(
     () => props.open,
     (open) => {
@@ -153,6 +215,7 @@ watch(
 
         source.value = canReadCache.value ? 'cache' : 'file';
         files.value = [];
+        resetBanners();
     },
 );
 
@@ -188,8 +251,10 @@ const submit = () => {
         border-color 120ms ease;
 }
 
-.import-source:hover:not(.disabled) {
-    background: var(--panel-hover);
+@media (hover: hover) {
+    .import-source:hover:not(.disabled) {
+        background: var(--panel-hover);
+    }
 }
 
 .import-source.active {
@@ -278,10 +343,12 @@ const submit = () => {
         color 120ms ease;
 }
 
-.import-file:hover .import-file-btn {
-    background: var(--panel-hover);
-    border-color: var(--accent);
-    color: var(--text);
+@media (hover: hover) {
+    .import-file:hover .import-file-btn {
+        background: var(--panel-hover);
+        border-color: var(--accent);
+        color: var(--text);
+    }
 }
 
 .import-file:has(input:focus-visible) .import-file-btn {
@@ -298,13 +365,91 @@ const submit = () => {
     text-decoration: none;
 }
 
-.import-compat a:hover {
-    text-decoration: underline;
+@media (hover: hover) {
+    .import-compat a:hover {
+        text-decoration: underline;
+    }
 }
 
-.import-progress {
-    color: var(--accent);
+.import-status {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.import-sticker {
+    flex-shrink: 0;
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+    animation: import-sticker-pulse 2000ms ease-in-out infinite;
+}
+
+@keyframes import-sticker-pulse {
+    0%,
+    100% {
+        opacity: 0.8;
+        transform: scale(0.98);
+    }
+
+    50% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.import-banners {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.import-banner {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.import-banner:last-child {
+    border-bottom: 0;
+}
+
+.import-banner-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.import-banner-status {
+    flex-shrink: 0;
+}
+
+.import-banner.active,
+.import-banner.done .import-banner-status {
+    color: var(--text);
+}
+
+.import-banner.active .import-banner-status,
+.import-banner.done .import-banner-status {
     font-family: var(--font-mono);
+}
+
+.import-banner-check {
+    color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .import-sticker {
+        animation: none;
+    }
 }
 
 .import-file-name {

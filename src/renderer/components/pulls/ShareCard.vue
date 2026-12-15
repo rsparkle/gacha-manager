@@ -38,6 +38,7 @@ import { useImageExport } from '../../composables/useImageExport.js';
 import { usePullGame } from '../../composables/usePullGame.js';
 import { useIconCache } from '../../composables/useIconCache.js';
 import { drawShareCard } from '../../lib/shareCard.js';
+import { flipAssets } from '../../lib/flipMotifs.js';
 import { themeColors } from '../../lib/themeColors.js';
 import {
     coinRecord,
@@ -80,20 +81,33 @@ const luckyPity = computed({
 });
 const showSticker = ref(true);
 const sticker = shallowRef(null);
+const motifImages = shallowRef({});
 
-watch(
-    () => themeAsset(settings.value.theme, 'tasks_completed'),
-    (url) => {
-        sticker.value = null;
-
-        if (!url) return;
-
+const loadImage = (url) =>
+    new Promise((resolve) => {
         const image = new Image();
 
-        image.onload = () => {
-            if (themeAsset(settings.value.theme, 'tasks_completed') === url) sticker.value = image;
-        };
+        image.onload = () => resolve(image);
+        image.onerror = () => resolve(null);
         image.src = url;
+    });
+
+watch(
+    () => settings.value.theme,
+    async (theme) => {
+        sticker.value = null;
+        motifImages.value = {};
+
+        const names = flipAssets(theme);
+        const [stickerImage, ...images] = await Promise.all([
+            theme ? loadImage(themeAsset(theme, 'tasks_completed')) : null,
+            ...names.map((name) => loadImage(themeAsset(theme, name))),
+        ]);
+
+        if (settings.value.theme !== theme) return;
+
+        sticker.value = stickerImage;
+        motifImages.value = Object.fromEntries(names.map((name, i) => [name, images[i]]).filter(([, image]) => image));
     },
     { immediate: true },
 );
@@ -217,6 +231,12 @@ const COLORS = {
     top: '--rank-top',
     won: '--kind-won',
     lost: '--kind-lost',
+    dim: '--muted',
+    done: '--done',
+    glow: '--accent-glow',
+    stem: '--stem',
+    slash: '--slash',
+    water: '--water-light',
 };
 
 const draw = () => {
@@ -226,7 +246,12 @@ const draw = () => {
 
     return drawShareCard(
         canvas.value,
-        { ...card.value, lucky, sticker: showSticker.value ? sticker.value : null },
+        {
+            ...card.value,
+            lucky,
+            sticker: showSticker.value ? sticker.value : null,
+            motif: { theme: settings.value.theme, images: motifImages.value },
+        },
         themeColors(root.value, COLORS),
     );
 };
@@ -244,5 +269,5 @@ const { busy, copyImage, saveImage } = useImageExport({
 
 onMounted(draw);
 
-watch([card, () => settings.value.theme, sticker, showSticker], () => requestAnimationFrame(draw));
+watch([card, () => settings.value.theme, sticker, showSticker, motifImages], () => requestAnimationFrame(draw));
 </script>

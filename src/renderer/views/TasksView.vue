@@ -153,7 +153,12 @@
                                     <span class="maintenance-compact-time">{{ maintenanceShort }}</span>
                                 </span>
                             </div>
-                            <button v-if="taskCategories.length > 0" class="btn-edit" @click="openCustomTaskDialog()">
+                            <button
+                                v-if="taskCategories.length > 0"
+                                class="btn-edit"
+                                title="Add Task"
+                                @click="openCustomTaskDialog()"
+                            >
                                 <svg
                                     class="btn-glyph"
                                     width="14"
@@ -171,7 +176,7 @@
                                 </svg>
                                 <span class="btn-text">Add Task</span>
                             </button>
-                            <button v-if="!uidEdit.editing" class="btn-edit" @click="startUidEdit">
+                            <button v-if="!uidEdit.editing" class="btn-edit" title="Edit UID" @click="startUidEdit">
                                 <svg
                                     class="btn-glyph"
                                     width="14"
@@ -192,6 +197,7 @@
                             <button
                                 v-else
                                 class="btn-edit"
+                                title="Cancel"
                                 @mousedown.prevent="uidEdit.cancel()"
                                 @click="uidEdit.cancel()"
                             >
@@ -215,6 +221,7 @@
                             <button
                                 v-if="!isCustomGame || selectedGame.accounts.length > 1"
                                 class="btn-delete"
+                                title="Delete Account"
                                 @click="deleteAccount"
                             >
                                 <svg
@@ -403,7 +410,7 @@
                                                     ? 'Done'
                                                     : task.nextReset === null
                                                       ? 'Ongoing'
-                                                      : formatCountdown(task.nextReset)
+                                                      : formatCountdown(task.nextReset, task.endEstimated)
                                             }}
                                         </span>
                                         <div
@@ -418,7 +425,9 @@
                                     </div>
                                     <div v-else-if="task.startsIn" class="task-completion task-completion--starts">
                                         <span class="task-countdown task-countdown-label">Starts in</span>
-                                        <span class="task-countdown">{{ formatCountdown(task.startsIn) }}</span>
+                                        <span class="task-countdown">{{
+                                            formatCountdown(task.startsIn, task.startEstimated)
+                                        }}</span>
                                     </div>
                                     <div v-else-if="task.ended" class="task-completion">
                                         <span class="task-countdown">Ended</span>

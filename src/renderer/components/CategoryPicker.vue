@@ -127,9 +127,11 @@ const onFocusOut = (event) => {
     cursor: pointer;
 }
 
-.category-option:hover {
-    background: var(--panel-hover);
-    color: var(--text);
+@media (hover: hover) {
+    .category-option:hover {
+        background: var(--panel-hover);
+        color: var(--text);
+    }
 }
 
 .category-option.active {

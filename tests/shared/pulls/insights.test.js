@@ -7,6 +7,7 @@ import {
     longestStreak,
     luckSeries,
     mergeLosses,
+    mergeLuck,
     mostPulled,
     multiPulls,
     patchStarts,
@@ -412,5 +413,58 @@ describe('mergeLosses', () => {
         expect(items.map((item) => item.pull.id)).toEqual([tops[1].id, tops[2].id, tops[3].id]);
         expect(items[1].pity).toBe(100);
         expect(items[2].losses).toEqual([]);
+    });
+});
+
+describe('mergeLuck', () => {
+    const line = (start, points) => ({ start, points: points.map(([time, value]) => ({ time, value })) });
+
+    it('adds up each account step by step in time order', () => {
+        const merged = mergeLuck([
+            line(5, [
+                [10, 2],
+                [30, -1],
+            ]),
+            line(8, [
+                [20, 4],
+                [40, 6],
+            ]),
+        ]);
+
+        expect(merged.points).toEqual([
+            { time: 10, value: 2 },
+            { time: 20, value: 6 },
+            { time: 30, value: 3 },
+            { time: 40, value: 5 },
+        ]);
+    });
+
+    it('starts at the earliest account', () => {
+        expect(mergeLuck([line(50, [[60, 1]]), line(20, [[70, 1]])]).start).toBe(20);
+    });
+
+    it('ends at the sum of every account', () => {
+        const lines = [
+            line(0, [
+                [1, 3],
+                [5, 1],
+            ]),
+            line(0, [[2, -4]]),
+            line(0, [
+                [3, 2],
+                [4, 7],
+            ]),
+        ];
+
+        expect(mergeLuck(lines).points.at(-1).value).toBe(1 - 4 + 7);
+    });
+
+    it('leaves a single account as it is', () => {
+        const single = line(0, [
+            [1, 2],
+            [2, -1],
+        ]);
+
+        expect(mergeLuck([single])).toEqual(single);
     });
 });

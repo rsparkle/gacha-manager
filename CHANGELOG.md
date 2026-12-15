@@ -1,6 +1,35 @@
 # Changelog
 
-## [2.0.4]
+## [2.1.0] - 2026-12-15
+### Added
+- Silver Palace support
+- Character birthdays
+- Schedule events can now show a note, such as a reason why a date might be incorrect
+- Task resets can now follow one-off changes for specific dates, such as a reset that is moved, extended or skipped
+- Games can be reordered by dragging them in the game list (press and hold on touch screens)
+- Event tasks for games without known event times use an estimated day, shown as "~3d" in their countdown
+- The luck chart in the Pulls overview can now show the selected account or all accounts combined
+- The pity trail shows soft and hard pity on its side
+- The luck chart shows a sticker for being ahead of or behind average luck
+- Pulls pages with nothing to show have a theme sticker above the "No pulls" message, and the Overview says when no game has pulls imported yet
+- The game list in Tasks and Pulls can collapse to icons from a button on its right edge, and collapses on its own in narrower windows
+### Changed
+- A game added in Tasks or Pulls shows on the Schedule right away, even after choosing which games the Schedule shows
+- The Compare pulls chart shows one bar per period with how many more pulls each side made, instead of two bars side by side
+- In Compare, the second side is drawn with outlined bars and a dashed line so the two are easier to tell apart
+- Banner tabs and badges fade at the edges when there's more to scroll, and the mouse wheel scrolls them sideways
+- On the mobile layout, Pulls charts show fewer labels, bar counts only show on the hovered bar, badges are a single scrolling row, and the overview table shows game icons instead of names
+- Importing pulls from the game shows a checklist of every banner with how many new pulls each one found
+- The 50:50 record on the Pulls page and the share card uses each theme's motif
+- Numbers on the Pulls page are white instead of the theme color, except the pity on the selected banner tab
+- The Miyabi theme has navy backgrounds, a brighter blue and lighter chart bars
+- Better layout on small screens and touch devices: taps no longer leave buttons highlighted, the mobile game list has larger icons, and Tasks keeps two columns in narrower windows
+- Schedule on mobile: the layout also applies to short windows, the month has previous/next arrows, and each event in the day list shows its note and a report button instead of opening a popup
+- Schedule event popups shrink their picture to fit the available space, and a "+x" opened by tapping stays open until it's tapped again
+### Fixed
+- Buttons at the top of Tasks no longer get cut off in narrower windows during maintenance
+
+## [2.0.4] - 2026-12-12
 ### Added
 - Games with every task done on all accounts show a green check in the Tasks game list
 ### Changed

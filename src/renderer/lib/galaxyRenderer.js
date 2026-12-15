@@ -43,10 +43,31 @@ const COMET_GLOW = [
     [0, 'rgba(200, 230, 255, 0.55)'],
     [1, 'rgba(120, 180, 255, 0)'],
 ];
-const NEBULA_GLOWS = NEBULA_PALETTE.map((color) => [
-    [0, `${color}40`],
-    [1, `${color}00`],
-]);
+const palettes = new Map();
+
+export function galaxyPalette(colors = {}) {
+    const nebula = NEBULA_PALETTE.map((color, i) => colors.nebula?.[i] || color);
+    const dust = colors.dust || PALETTE.muted2;
+    const glow = colors.glow || PALETTE.accent;
+    const mid = colors.mid || PALETTE.mid;
+    const key = [...nebula, dust, glow, mid].join('|');
+    let palette = palettes.get(key);
+
+    if (palette) return palette;
+
+    palette = {
+        nebulaGlows: nebula.map((color) => [
+            [0, rgba(color, 64 / 255)],
+            [1, rgba(color, 0)],
+        ]),
+        dust,
+        glow,
+        mid,
+    };
+    palettes.set(key, palette);
+
+    return palette;
+}
 
 const ARMS = (() => {
     const random = seededRandom(1999);
@@ -305,12 +326,14 @@ function drawAurora(ctx, { cx, cy, R, time, big, detail }) {
     ctx.restore();
 }
 
-function drawNebulae(ctx, model, { cx, cy, R, time, phi, big, labels }, hits) {
+function drawNebulae(ctx, model, { cx, cy, R, time, phi, big, labels, theme }, hits) {
+    const glows = theme.galaxy.nebulaGlows;
+
     for (const nebula of model.nebulae) {
         const angle = nebula.angle + phi * 0.5;
         const nx = cx + Math.cos(angle) * nebula.radius * R;
         const ny = cy + Math.sin(angle) * nebula.radius * R * TILT;
-        const stops = NEBULA_GLOWS[nebula.color % NEBULA_GLOWS.length];
+        const stops = glows[nebula.color % glows.length];
 
         for (const blob of nebula.blobs) {
             const x = nx + (blob.dx + Math.sin(time * 0.3 + blob.phase) * 0.02) * R;
@@ -356,8 +379,8 @@ function drawCore(ctx, model, { cx, cy, R, theme }) {
 
     gradient.addColorStop(0, model.traits.core ? rgba(theme.kinds.won, 0.65) : 'rgba(255, 236, 200, 0.55)');
     gradient.addColorStop(0.25, rgba(GLOW, 0.16 + 0.1 * lucky));
-    gradient.addColorStop(0.6, rgba(PALETTE.accent, 0.07));
-    gradient.addColorStop(1, rgba(PALETTE.accent, 0));
+    gradient.addColorStop(0.6, rgba(theme.accent, 0.07));
+    gradient.addColorStop(1, rgba(theme.accent, 0));
 
     ctx.save();
     ctx.translate(cx, cy);
@@ -373,7 +396,7 @@ const armSprites = new Map();
 
 const grainAlpha = (level) => (level + 0.5) / 10;
 
-function fillGrains(ctx, grow, place) {
+function fillGrains(ctx, grow, color, place) {
     const levels = [];
 
     for (const grain of ARMS) {
@@ -386,11 +409,11 @@ function fillGrains(ctx, grow, place) {
         (levels[Math.floor(grain.alpha * 10)] ??= new Path2D()).rect(point[0], point[1], size, size);
     }
 
-    fillLevels(ctx, levels, PALETTE.muted2, grainAlpha);
+    fillLevels(ctx, levels, color, grainAlpha);
 }
 
-function armSprite(radius, grow) {
-    const key = `${radius.toFixed(2)}|${grow}`;
+function armSprite(radius, grow, color) {
+    const key = `${radius.toFixed(2)}|${grow}|${color}`;
     let sprite = armSprites.get(key);
 
     if (sprite) {
@@ -406,7 +429,7 @@ function armSprite(radius, grow) {
     canvas.width = half * 2;
     canvas.height = half * 2;
 
-    fillGrains(canvas.getContext('2d'), grow, (grain) => [
+    fillGrains(canvas.getContext('2d'), grow, color, (grain) => [
         half + Math.cos(grain.theta) * grain.rho * radius,
         half + Math.sin(grain.theta) * grain.rho * radius,
     ]);
@@ -418,12 +441,12 @@ function armSprite(radius, grow) {
     return sprite;
 }
 
-function drawArms(ctx, { cx, cy, R, phi, big, width, height, detail }) {
+function drawArms(ctx, { cx, cy, R, phi, big, width, height, detail, theme }) {
     const grow = Math.round(Math.min(2, 1 + (detail.scale - 1) * 0.1) * (big ? 1 : 0.6) * 10) / 10;
     const radius = ARM_BUCKET ** Math.round(Math.log(R) / Math.log(ARM_BUCKET));
 
     if (radius <= ARM_CACHE_RADIUS) {
-        const { canvas, half } = armSprite(radius, grow);
+        const { canvas, half } = armSprite(radius, grow, theme.muted2);
         const fit = R / radius;
 
         ctx.save();
@@ -436,7 +459,7 @@ function drawArms(ctx, { cx, cy, R, phi, big, width, height, detail }) {
         return;
     }
 
-    fillGrains(ctx, grow, (grain) => {
+    fillGrains(ctx, grow, theme.muted2, (grain) => {
         const angle = grain.theta + phi;
         const x = cx + grain.rho * R * Math.cos(angle);
         const y = cy + grain.rho * R * Math.sin(angle) * TILT;
@@ -961,7 +984,15 @@ export function drawGalaxy(surface, model, frame) {
         mid: big ? iconLevel(MID_ICONS, camera.scale, spacing) : 0,
         low: big ? iconLevel(LOW_ICONS, camera.scale, spacing) : 0,
     };
-    const theme = { ...PALETTE, kinds: frame.theme.kinds };
+    const palette = frame.theme.galaxy ?? galaxyPalette();
+    const theme = {
+        ...PALETTE,
+        muted2: palette.dust,
+        accent: palette.glow,
+        mid: palette.mid,
+        kinds: frame.theme.kinds,
+        galaxy: palette,
+    };
     const scene = { ...frame, theme, camera, model, width, height, cx, cy, R, detail };
 
     const points = model.geometry.map(({ theta, r }) => {

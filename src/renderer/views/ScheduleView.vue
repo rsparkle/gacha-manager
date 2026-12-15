@@ -118,6 +118,17 @@
                         <img v-if="gameIcons[game]" :src="gameIcons[game]" :alt="game" class="game-badge-icon" />
                         <span class="game-badge-name">{{ gameAbbr(game) }}</span>
                     </button>
+                    <button
+                        type="button"
+                        class="game-badge game-badge--birthdays"
+                        :class="{ 'game-badge--disabled': !showBirthdays }"
+                        :aria-pressed="showBirthdays"
+                        aria-label="Character birthdays"
+                        title="Character birthdays"
+                        @click="toggleBirthdays"
+                    >
+                        <IconCake class="game-badge-icon" aria-hidden="true" />
+                    </button>
                 </div>
                 <button
                     v-if="!isMobile"
@@ -175,6 +186,26 @@
                         >
                             <template v-if="day">
                                 <span class="day-number">{{ day.date.getDate() }}</span>
+
+                                <div
+                                    v-if="day.birthdays.length"
+                                    class="day-birthdays"
+                                >
+                                    <template
+                                        v-for="birthday in day.birthdays"
+                                        :key="`${birthday.game}-${birthday.id}`"
+                                    >
+                                        <img
+                                            v-if="imageUrls[birthday.icon]"
+                                            :src="imageUrls[birthday.icon]"
+                                            :alt="birthday.name"
+                                            class="day-birthday-face"
+                                            :style="{ '--gc': birthday.color }"
+                                            @mouseenter="!isMobile && onEventEnter(birthday, $event)"
+                                            @mouseleave="onEventLeave"
+                                        />
+                                    </template>
+                                </div>
 
                                 <div class="cell-content">
                                     <div v-if="day.releases.length" class="cell-art">
@@ -239,11 +270,11 @@
                                             type="button"
                                             class="events-more"
                                             :aria-label="`${hiddenCounts[day.key]} more events`"
-                                            @mouseenter="openMore(day, $event)"
+                                            @mouseenter="hoverMore(day, $event)"
                                             @mouseleave="scheduleMoreClose"
-                                            @focus="openMore(day, $event)"
+                                            @focus="hoverMore(day, $event)"
                                             @blur="scheduleMoreClose"
-                                            @click="openMore(day, $event)"
+                                            @click="toggleMore(day, $event)"
                                         >
                                             +{{ hiddenCounts[day.key] }}
                                         </button>
@@ -265,27 +296,44 @@
                     <span v-if="isToday(selectedDay.date)" class="day-agenda-today">Today</span>
                 </p>
 
-                <p v-if="!selectedDay.events.length" class="day-agenda-empty">Nothing scheduled</p>
+                <p v-if="!selectedDay.birthdays.length && !selectedDay.events.length" class="day-agenda-empty">
+                    Nothing scheduled
+                </p>
 
-                <button
-                    v-for="(event, ei) in selectedDay.events"
+                <div
+                    v-for="(event, ei) in [...selectedDay.events, ...selectedDay.birthdays]"
                     :key="`${event.game}-${event.label}-${event.date.getTime()}-${ei}`"
-                    type="button"
                     class="day-agenda-event"
                     :class="{ estimated: !event.confirmed }"
                     :style="{ '--gc': event.color }"
-                    @click="togglePinnedEvent(event, $event)"
                 >
-                    <img v-if="gameIcons[event.game]" :src="gameIcons[event.game]" alt="" class="day-agenda-icon" />
+                    <img
+                        v-if="event.icon && imageUrls[event.icon]"
+                        :src="imageUrls[event.icon]"
+                        alt=""
+                        class="day-agenda-icon"
+                    />
+                    <img
+                        v-else-if="gameIcons[event.game]"
+                        :src="gameIcons[event.game]"
+                        alt=""
+                        class="day-agenda-icon"
+                    />
                     <span v-else class="day-agenda-icon day-agenda-icon--abbr">
                         {{ event.source ?? gameAbbr(event.game) }}
                     </span>
-                    <span class="day-agenda-label">{{ event.label }}</span>
+                    <span class="day-agenda-text">
+                        <span class="day-agenda-label">{{ event.label }}</span>
+                        <span v-if="event.note" class="day-agenda-note">{{ event.note }}</span>
+                    </span>
+                    <ReportFlag v-if="event.key" class="day-agenda-flag" :context="eventReportContext(event)" />
                     <span class="day-agenda-meta">
-                        <span class="day-agenda-time">{{ formatEventTime(event) }}</span>
+                        <span v-if="event.type !== 'birthday'" class="day-agenda-time">
+                            {{ formatEventTime(event) }}
+                        </span>
                         <span v-if="!event.confirmed" class="day-agenda-estimated">Estimated</span>
                     </span>
-                </button>
+                </div>
             </section>
         </div>
 
@@ -380,6 +428,13 @@
                     </div>
 
                     <div class="schedule-event-tooltip-body">
+                        <img
+                            v-if="activeEvent.type === 'birthday' && imageUrls[activeEvent.icon]"
+                            :src="imageUrls[activeEvent.icon]"
+                            alt=""
+                            class="schedule-event-tooltip-face"
+                        />
+
                         <div class="schedule-event-tooltip-topline">
                             <span
                                 v-if="!activeEventHasImage"
@@ -404,7 +459,7 @@
                             />
                         </div>
 
-                        <div class="schedule-event-tooltip-meta">
+                        <div v-if="activeEvent.type !== 'birthday'" class="schedule-event-tooltip-meta">
                             <div class="schedule-event-tooltip-time">
                                 {{ formatEventTime(activeEvent) }}
                             </div>
@@ -413,6 +468,11 @@
                                 <img v-if="estimatedSticker" :src="estimatedSticker" class="estimated-sticker" alt="" />
                                 <span class="estimated-label">Estimated</span>
                             </div>
+                        </div>
+
+                        <div v-if="activeEvent.note" class="schedule-event-tooltip-note">
+                            <span class="schedule-event-tooltip-note-label">Note</span>
+                            <span class="schedule-event-tooltip-note-text">{{ activeEvent.note }}</span>
                         </div>
 
                         <div v-if="activeCountdown" class="schedule-event-tooltip-countdown">
@@ -435,22 +495,28 @@ import '../styles/schedule.css';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import platform from '#platform';
 import { OTHERS, OTHERS_COLOR, createScheduleProcessor } from '../lib/scheduleProcessor.js';
+import { birthdaysInMonth } from '../lib/birthdays.js';
 import { useSettings } from '../composables/useSettings.js';
 import { useAccounts } from '../composables/useAccounts.js';
 import { slugify, formatCountdown, thumbnailPath } from '../../shared/format.js';
 import { SCHEDULE_SERVERS } from '../../shared/gameData.js';
 import { earliestPatchStart } from '../../shared/patches.js';
 import { themeAsset } from '../themes.js';
+import { IconCake } from '@tabler/icons-vue';
 import ReportFlag from '../components/ReportFlag.vue';
 import { useIsMobile } from '../composables/useIsMobile.js';
 
 const { settings, saveSettings, openSettings } = useSettings();
-const { gameConfig, independentEvents, gamesWithAccounts } = useAccounts();
-const { isMobile } = useIsMobile();
+const { gameConfig, independentEvents, gamesWithAccounts, orderGames } = useAccounts();
+const { isMobile: isNarrowMobile, isShort } = useIsMobile();
+const isMobile = computed(() => isNarrowMobile.value || isShort.value);
 const GAME_CONFIG = computed(() => gameConfig.value ?? {});
 
 const gameColor = (game) => (game === OTHERS ? OTHERS_COLOR : GAME_CONFIG.value[game]?.color);
 const gameAbbr = (game) => (game === OTHERS ? OTHERS : (GAME_CONFIG.value[game]?.abbr ?? game));
+
+const birthdayItems = reactive({});
+const pendingBirthdayItems = new Set();
 
 let computeScheduleData;
 let clockTimer;
@@ -472,6 +538,7 @@ const selectedGames = computed(() => [
     ...(Array.isArray(settings.value.scheduleGames) ? settings.value.scheduleGames : gamesWithAccounts.value),
     ...(settings.value.scheduleOthers === false ? [] : [OTHERS]),
 ]);
+const showBirthdays = computed(() => settings.value.scheduleBirthdays === true);
 const keptGames = reactive(new Set());
 let headerToggled = null;
 const gameIcons = reactive({});
@@ -523,7 +590,7 @@ const monthShort = computed(() => monthName.value.slice(0, 3));
 const isCurrentMonth = computed(
     () => currentYear.value === now.value.getFullYear() && currentMonth.value === now.value.getMonth(),
 );
-const gameList = computed(() => Object.keys(scheduleData.value));
+const gameList = computed(() => orderGames(Object.keys(scheduleData.value)));
 const shownGames = computed(() => gameList.value.filter((game) => keptGames.has(game)));
 
 const widthOf = (element) => element?.offsetWidth ?? 0;
@@ -604,6 +671,7 @@ const tooltipStyle = computed(() => {
         ...color,
         left: `${tooltipPosition.value.left}px`,
         top: `${tooltipPosition.value.top}px`,
+        maxHeight: `${tooltipPosition.value.maxHeight}px`,
         transform:
             tooltipPosition.value.placement === 'above'
                 ? 'translate(-50%, calc(-100% - 10px))'
@@ -659,16 +727,15 @@ const visibleImageFiles = computed(
 
 const pendingImages = new Set();
 
-const loadEventImages = () =>
+const loadImages = (files, resolveUrl) =>
     Promise.all(
-        [...visibleImageFiles.value]
+        [...files]
             .filter((file) => !imageUrls[file] && !pendingImages.has(file))
             .map(async (file) => {
                 pendingImages.add(file);
 
                 try {
-                    const url =
-                        (await platform.images.getUrl(thumbnailPath(file))) ?? (await platform.images.getUrl(file));
+                    const url = await resolveUrl(file);
 
                     if (url) {
                         imageUrls[file] = url;
@@ -683,6 +750,41 @@ const loadEventImages = () =>
                     pendingImages.delete(file);
                 }
             }),
+    );
+
+const loadEventImages = () =>
+    loadImages(
+        visibleImageFiles.value,
+        async (file) => (await platform.images.getUrl(thumbnailPath(file))) ?? (await platform.images.getUrl(file)),
+    );
+
+const loadBirthdayItems = () =>
+    Promise.all(
+        Object.keys(GAME_CONFIG.value)
+            .filter(
+                (game) => selectedGames.value.includes(game) && !birthdayItems[game] && !pendingBirthdayItems.has(game),
+            )
+            .map(async (game) => {
+                pendingBirthdayItems.add(game);
+
+                try {
+                    birthdayItems[game] = (await platform.items.get(game)) ?? {};
+                } catch (err) {
+                    console.error(`Failed to load ${game} items:`, err);
+                } finally {
+                    pendingBirthdayItems.delete(game);
+                }
+            }),
+    );
+
+const birthdayIconFiles = computed(() => [
+    ...new Set(Object.values(birthdaysByDay.value).flatMap((day) => day.map((b) => b.icon))),
+]);
+
+const loadBirthdayIcons = (files) =>
+    loadImages(
+        files.filter((file) => !missingImages[file]),
+        (file) => platform.images.getUrl(file),
     );
 
 const getBackgroundImageWithFallbacks = (event) =>
@@ -715,6 +817,11 @@ const toggleSelectedGames = (game) => {
     saveSettings(true);
 };
 
+const toggleBirthdays = () => {
+    settings.value.scheduleBirthdays = !showBirthdays.value;
+    saveSettings(true);
+};
+
 const filteredScheduleData = computed(() => {
     return Object.fromEntries(
         Object.entries(scheduleData.value).filter(([game]) => selectedGames.value.includes(game)),
@@ -740,6 +847,39 @@ const eventsByDay = computed(() => {
     return map;
 });
 
+const birthdaysByDay = computed(() => {
+    if (!showBirthdays.value) return {};
+
+    const games = Object.keys(GAME_CONFIG.value)
+        .filter((game) => selectedGames.value.includes(game) && birthdayItems[game])
+        .map((game) => ({ game, abbr: gameAbbr(game), items: birthdayItems[game] }));
+    const byDay = birthdaysInMonth(
+        orderGames(games, (entry) => entry.game),
+        currentYear.value,
+        currentMonth.value,
+    );
+
+    return Object.fromEntries(
+        Object.entries(byDay).map(([day, birthdays]) => {
+            const date = new Date(currentYear.value, currentMonth.value, Number(day));
+
+            return [
+                date.toDateString(),
+                birthdays.map((birthday) => ({
+                    ...birthday,
+                    type: 'birthday',
+                    title: birthday.name,
+                    label: `${birthday.name}'s birthday`,
+                    date,
+                    allDay: true,
+                    confirmed: true,
+                    color: gameColor(birthday.game),
+                })),
+            ];
+        }),
+    );
+});
+
 const weeks = computed(() => {
     const start = new Date(currentYear.value, currentMonth.value, 1);
     const end = new Date(currentYear.value, currentMonth.value + 1, 0);
@@ -749,9 +889,11 @@ const weeks = computed(() => {
 
     for (let d = 1; d <= end.getDate(); d++) {
         const date = new Date(currentYear.value, currentMonth.value, d);
-        const events = eventsByDay.value[date.toDateString()] ?? [];
+        const key = date.toDateString();
+        const events = eventsByDay.value[key] ?? [];
+        const birthdays = birthdaysByDay.value[key] ?? [];
         const releases = events.filter((event) => event.type === 'release' && event.imgFiles?.length);
-        days.push({ key: date.toDateString(), date, events, releases });
+        days.push({ key, date, events, birthdays, releases });
     }
 
     const result = [];
@@ -838,11 +980,13 @@ const closeMore = () => {
 };
 
 const scheduleMoreClose = () => {
+    if (morePopover.value?.pinned) return;
+
     cancelMoreClose();
     moreCloseTimer = window.setTimeout(closeMore, 150);
 };
 
-const openMore = (day, domEvent) => {
+const openMore = (day, domEvent, pinned = false) => {
     cancelMoreClose();
 
     const rect = domEvent.currentTarget.getBoundingClientRect();
@@ -852,7 +996,20 @@ const openMore = (day, domEvent) => {
     const spaceBelow = window.innerHeight - rect.bottom;
     const below = spaceBelow >= events.length * 29 + 24 || spaceBelow > rect.top;
 
-    morePopover.value = { events, left, top: below ? rect.bottom : rect.top, below };
+    morePopover.value = { key: day.key, events, left, top: below ? rect.bottom : rect.top, below, pinned };
+};
+
+const hoverMore = (day, domEvent) => {
+    if (!morePopover.value?.pinned) openMore(day, domEvent);
+};
+
+const toggleMore = (day, domEvent) => {
+    if (morePopover.value?.pinned && morePopover.value.key === day.key) {
+        closeMore();
+        return;
+    }
+
+    openMore(day, domEvent, true);
 };
 
 const nextMonth = () => {
@@ -1013,7 +1170,8 @@ const showEventTooltip = (event, domEvent) => {
 
     const hasImage = Boolean(event.imgFiles?.length);
 
-    const estimatedHeight = hasImage ? (portrait ? 430 : 245) : 170;
+    const estimatedHeight =
+        (hasImage ? (portrait ? 430 : 245) : 170) + (event.note ? 50 : 0) + (event.type === 'birthday' ? 90 : 0);
 
     const spaceAbove = rect.top;
     const spaceBelow = window.innerHeight - rect.bottom;
@@ -1024,6 +1182,7 @@ const showEventTooltip = (event, domEvent) => {
         left: clampedX,
         top: placeAbove ? rect.top : rect.bottom,
         placement: placeAbove ? 'above' : 'below',
+        maxHeight: Math.floor((placeAbove ? spaceAbove : spaceBelow) - 10 - viewportPadding),
     };
 
     activeEvent.value = event;
@@ -1067,7 +1226,7 @@ const onPinnedPointerDown = (domEvent) => {
     if (morePopover.value && !domEvent.target.closest?.('.schedule-more-popover, .events-more')) closeMore();
 
     if (!pinned.value) return;
-    if (domEvent.target.closest?.('.schedule-event-tooltip, .event, .day-agenda-event')) return;
+    if (domEvent.target.closest?.('.schedule-event-tooltip, .event')) return;
 
     hideEventTooltip();
     dismissedAt = Date.now();
@@ -1081,13 +1240,15 @@ const onPinnedKeydown = (domEvent) => {
     if (pinned.value) hideEventTooltip();
 };
 
-const reportContext = computed(() => ({
-    game: activeEvent.value?.game,
+const eventReportContext = (event) => ({
+    game: event?.game,
     topic: 'schedule',
-    targetId: activeEvent.value?.key,
-    targetLabel: activeEvent.value?.label,
+    targetId: event?.key,
+    targetLabel: event?.label,
     server: selectedServer.value,
-}));
+});
+
+const reportContext = computed(() => eventReportContext(activeEvent.value));
 
 const loadSchedule = () => {
     if (!computeScheduleData) return;
@@ -1121,6 +1282,16 @@ watch(
 watch(() => settings.value.schedulePreviousLivestreams, loadSchedule);
 
 watch(visibleImageFiles, () => loadEventImages(), { immediate: true });
+
+watch(
+    [showBirthdays, selectedGames, GAME_CONFIG],
+    () => {
+        if (showBirthdays.value) loadBirthdayItems();
+    },
+    { immediate: true },
+);
+
+watch(birthdayIconFiles, loadBirthdayIcons, { immediate: true });
 
 watch(
     selectedGames,

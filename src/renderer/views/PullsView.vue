@@ -4,6 +4,9 @@
             <template v-if="pullGames.length > 1" #header>
                 <div class="game-item" :class="{ active: overview }" title="Overview" @click="overview = true">
                     <div class="game-name-row">
+                        <span class="game-item-icon game-item-glyph" aria-hidden="true">
+                            <IconLayoutDashboard :size="16" />
+                        </span>
                         <p class="game-name">Overview</p>
                     </div>
                 </div>
@@ -107,7 +110,7 @@
 
                 <div class="pulls-content">
                     <div v-if="!analysis?.pulls.length" class="pulls-import-empty">
-                        <p class="pulls-content-empty">No pulls imported yet</p>
+                        <PullsEmpty>No pulls imported yet</PullsEmpty>
                         <button class="pulls-btn" @click="importPulls">Import</button>
                     </div>
                     <ComparePanel
@@ -175,7 +178,11 @@
 <script setup>
 import '../styles/game-view.css';
 import '../styles/pulls.css';
+import '../styles/charts.css';
+import '../styles/galaxy.css';
 import { computed, onMounted, onUnmounted, ref, toRaw, watch } from 'vue';
+import { IconLayoutDashboard } from '@tabler/icons-vue';
+import PullsEmpty from '../components/pulls/PullsEmpty.vue';
 import GameList from '../components/GameList.vue';
 import AccountTabs from '../components/AccountTabs.vue';
 import GameEmptyState from '../components/GameEmptyState.vue';

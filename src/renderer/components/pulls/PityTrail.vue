@@ -22,6 +22,15 @@
                     <path class="chart-line" :d="paths.line" />
                 </svg>
 
+                <span
+                    v-for="tick in ticks"
+                    :key="tick.value"
+                    class="overview-pulls-tick"
+                    :style="{ top: `${tick.y}px` }"
+                >
+                    {{ tick.value }}
+                </span>
+
                 <div class="chart-track" :style="track">
                     <PullAvatar
                         v-for="peak in peaks"
@@ -105,6 +114,16 @@ const dense = computed(() => avatarSize.value < 18);
 const max = computed(() => props.rule?.hard ?? Math.max(10, ...trail.value.points.map((point) => point.pity)));
 
 const y = (pity) => TOP + PLOT - (Math.min(pity, max.value) / max.value) * PLOT;
+
+const ticks = computed(() => {
+    const { soft, hard } = props.rule ?? {};
+
+    if (!hard) return [];
+
+    return [{ value: 0, y: y(0) }, soft && { value: soft, y: y(soft - 1) }, { value: hard, y: y(hard) }].filter(
+        Boolean,
+    );
+});
 
 const paths = computed(() => {
     const coords = trail.value.points.map((point, i) => [i * STEP + STEP / 2, y(point.pity)]);

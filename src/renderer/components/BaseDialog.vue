@@ -165,8 +165,10 @@ const onDialogClick = (event) => {
     transition: color 120ms;
 }
 
-.base-dialog-close:hover {
-    color: var(--text);
+@media (hover: hover) {
+    .base-dialog-close:hover {
+        color: var(--text);
+    }
 }
 
 .base-dialog-error {
@@ -201,9 +203,11 @@ const onDialogClick = (event) => {
     color: var(--muted2);
 }
 
-.base-dialog-btn--cancel:hover {
-    border-color: var(--border-selected);
-    color: var(--text);
+@media (hover: hover) {
+    .base-dialog-btn--cancel:hover {
+        border-color: var(--border-selected);
+        color: var(--text);
+    }
 }
 
 .base-dialog-btn--confirm {
@@ -212,9 +216,11 @@ const onDialogClick = (event) => {
     color: var(--accent);
 }
 
-.base-dialog-btn--confirm:hover:not(:disabled) {
-    background: var(--accent);
-    color: var(--bg);
+@media (hover: hover) {
+    .base-dialog-btn--confirm:hover:not(:disabled) {
+        background: var(--accent);
+        color: var(--bg);
+    }
 }
 
 .base-dialog-btn--confirm:disabled {
@@ -222,7 +228,7 @@ const onDialogClick = (event) => {
     opacity: 0.4;
 }
 
-@media (max-width: 640px) {
+@media (--mobile) {
     .base-dialog {
         max-height: calc(100dvh - var(--keyboard-inset, 0px) - 24px);
         overscroll-behavior: contain;
@@ -237,7 +243,7 @@ const onDialogClick = (event) => {
     }
 }
 
-@media (max-width: 480px) {
+@media (--small) {
     .base-dialog--corner {
         width: 100%;
         max-height: calc(100dvh - var(--keyboard-inset, 0px) - 12px);

@@ -23,7 +23,7 @@
             v-for="tick in ticks"
             :key="tick.label"
             class="patch-chart-label"
-            :style="{ left: `${tick.x}%`, top: `${BOTTOM + 10}px` }"
+            :style="{ left: `max(${tick.x}%, 16px)`, top: `${BOTTOM + 10}px` }"
         >
             {{ tick.label }}
         </span>
@@ -44,6 +44,7 @@
 import { computed } from 'vue';
 import { linePath } from '../../lib/chartPath.js';
 import { luckScale, spreadLabels } from '../../lib/chartScale.js';
+import { useIsMobile } from '../../composables/useIsMobile.js';
 import { luckSummary, signed } from '../../../shared/pulls/format.js';
 
 const props = defineProps({
@@ -55,8 +56,11 @@ const PLOT = 170;
 const BOTTOM = TOP + PLOT + 12;
 const HEIGHT = BOTTOM + 30;
 const LEFT = 2;
-const WIDTH = 88;
 const LABEL_GAP = 16;
+
+const { isMobile } = useIsMobile();
+
+const width = computed(() => (isMobile.value ? 80 : 88));
 
 const range = computed(() => {
     const times = props.lines.flatMap((line) => [line.start, ...line.points.map((point) => point.time)]);
@@ -64,7 +68,7 @@ const range = computed(() => {
     return { from: Math.min(...times), to: Math.max(...times, Date.now()) };
 });
 
-const x = (time) => LEFT + ((time - range.value.from) / Math.max(1, range.value.to - range.value.from)) * WIDTH;
+const x = (time) => LEFT + ((time - range.value.from) / Math.max(1, range.value.to - range.value.from)) * width.value;
 
 const scale = computed(() =>
     luckScale(

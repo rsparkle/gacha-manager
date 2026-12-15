@@ -184,8 +184,7 @@
     "drip": {
       "anchor": "patch",
       "time": "12:00",
-      "week_start_rule": true,
-      "distance": 7,
+      "distance": 5,
       "same_day": false,
       "confirmed": false
     },
@@ -419,7 +418,6 @@
     "drip": {
       "anchor": "livestream",
       "time": "12:00",
-      "week_start_rule": false,
       "distance": 1,
       "same_day": false,
       "confirmed": true
@@ -673,7 +671,6 @@
     "drip": {
       "anchor": "patch",
       "time": "11:00",
-      "week_start_rule": false,
       "distance": 3,
       "same_day": true,
       "confirmed": false
@@ -910,7 +907,6 @@
     "drip": {
       "anchor": "patch",
       "time": "11:00",
-      "week_start_rule": false,
       "distance": 4,
       "same_day": false,
       "confirmed": true
@@ -1176,6 +1172,120 @@
       "HK/TW/Macau": {
         "uid_prefix": [
           "8"
+        ],
+        "utc_offset": 8
+      }
+    }
+  },
+  "Silver Palace": {
+    "abbr": "SP",
+    "process": "SilverPalaceClient-Win64-Shipping.exe",
+    "color": "#FFD479",
+    "monthlySub": "Luna's Grace",
+    "redemption_codes_url": null,
+    "active_codes": [],
+    "patches": [
+      {
+        "version": "1.0",
+        "version_start": "2026-12-14",
+        "version_duration": 42,
+        "second_phase_offset": 0,
+        "phase_characters": {
+          "1": [
+            "Cinderella"
+          ],
+          "2": [
+            "Red Rose"
+          ]
+        },
+        "is_version_duration_confirmed": true,
+        "livestream_date": null,
+        "special_phases": []
+      },
+      {
+        "version": "1.1",
+        "version_start": "2027-01-25",
+        "version_duration": 25,
+        "second_phase_offset": 0,
+        "phase_characters": {
+          "1": [
+            "Bunsen"
+          ],
+          "2": []
+        },
+        "is_version_duration_confirmed": true,
+        "livestream_date": null,
+        "special_phases": []
+      },
+      {
+        "version": "1.2",
+        "version_start": "2027-02-19",
+        "version_duration": 42,
+        "second_phase_offset": 0,
+        "phase_characters": {
+          "1": [],
+          "2": []
+        },
+        "is_version_duration_confirmed": false,
+        "livestream_date": null,
+        "special_phases": []
+      }
+    ],
+    "has_uid_pattern": true,
+    "uid_digits": [
+      10
+    ],
+    "global_utc_offset": 8,
+    "daily_reset": "04:00",
+    "weekly_reset_weekday": 1,
+    "maintenance": {
+      "first_phase": {
+        "start": "06:00",
+        "duration": "05:00"
+      }
+    },
+    "second_phase": {
+      "time": "12:00",
+      "scope": "server"
+    },
+    "livestream": {
+      "is_predictable": false,
+      "time": "19:00"
+    },
+    "character_trailer": {
+      "time": "11:00",
+      "distance": 2
+    },
+    "drip": {
+      "anchor": "patch",
+      "time": "11:00",
+      "distance": -7,
+      "same_day": false,
+      "confirmed": false
+    },
+    "servers": {
+      "Americas": {
+        "uid_prefix": [
+          "46"
+        ],
+        "utc_offset": -5,
+        "region": "America"
+      },
+      "Europe": {
+        "uid_prefix": [
+          "40"
+        ],
+        "utc_offset": 1
+      },
+      "Asia": {
+        "uid_prefix": [
+          "36"
+        ],
+        "utc_offset": 8
+      },
+      "HK/MO/TW": {
+        "uid_prefix": [
+          "30"
         ],
         "utc_offset": 8
       }

@@ -110,8 +110,10 @@
     transition: text-decoration-color 120ms ease;
 }
 
-.hero-title--editable:hover {
-    text-decoration-color: var(--muted);
+@media (hover: hover) {
+    .hero-title--editable:hover {
+        text-decoration-color: var(--muted);
+    }
 }
 
 .hero-title-input {
@@ -226,6 +228,7 @@
 .btn-icon,
 .btn-edit,
 .btn-delete {
+    flex-shrink: 0;
     min-height: 29px;
     border: 1px solid var(--border-hover);
     border-radius: 6px;
@@ -254,6 +257,7 @@
     align-items: center;
     justify-content: center;
     padding: 6px 12px;
+    white-space: nowrap;
 }
 
 .btn-glyph {
@@ -261,11 +265,13 @@
     flex-shrink: 0;
 }
 
-.btn-icon:hover,
-.btn-edit:hover {
-    background: var(--panel-hover);
-    border-color: var(--accent);
-    color: var(--text);
+@media (hover: hover) {
+    .btn-icon:hover,
+    .btn-edit:hover {
+        background: var(--panel-hover);
+        border-color: var(--accent);
+        color: var(--text);
+    }
 }
 
 .btn-icon.active {
@@ -280,15 +286,19 @@
     color: var(--danger);
 }
 
-.btn-delete:hover {
-    border-color: var(--danger);
-    background: color-mix(in srgb, var(--danger) 22%, var(--panel));
-    color: var(--danger);
+@media (hover: hover) {
+    .btn-delete:hover {
+        border-color: var(--danger);
+        background: color-mix(in srgb, var(--danger) 22%, var(--panel));
+        color: var(--danger);
+    }
 }
 
 .server-picker {
     position: absolute;
+    left: 0;
     z-index: 10;
+    min-width: 116px;
     overflow: hidden;
     border: 1px solid var(--border-hover);
     border-radius: 8px;
@@ -300,9 +310,11 @@
     color: var(--muted2);
 }
 
-.server-picker-item:hover {
-    background: var(--panel-hover);
-    color: var(--text);
+@media (hover: hover) {
+    .server-picker-item:hover {
+        background: var(--panel-hover);
+        color: var(--text);
+    }
 }
 
 .server-wrapper {
@@ -317,13 +329,10 @@
     transition: color 120ms ease;
 }
 
-.server-clickable:hover {
-    color: var(--text);
-}
-
-.server-picker {
-    left: 0;
-    min-width: 116px;
+@media (hover: hover) {
+    .server-clickable:hover {
+        color: var(--text);
+    }
 }
 
 .server-picker-item {
@@ -401,8 +410,10 @@
     transition: border-color 120ms ease;
 }
 
-.task-card:hover {
-    border-color: var(--border-hover);
+@media (hover: hover) {
+    .task-card:hover {
+        border-color: var(--border-hover);
+    }
 }
 
 .task-card-title {
@@ -434,13 +445,20 @@
         padding 120ms ease;
 }
 
-.task.custom:hover,
 .task.custom:focus-within {
     padding-right: 56px;
 }
 
-.task:hover {
-    background: var(--panel-hover);
+@media (hover: hover) {
+    .task.custom:hover {
+        padding-right: 56px;
+    }
+}
+
+@media (hover: hover) {
+    .task:hover {
+        background: var(--panel-hover);
+    }
 }
 
 .task-check {
@@ -475,8 +493,10 @@
     pointer-events: auto;
 }
 
-.task.disabled.custom:hover {
-    background: transparent;
+@media (hover: hover) {
+    .task.disabled.custom:hover {
+        background: transparent;
+    }
 }
 
 .task.disabled .task-check {
@@ -520,8 +540,10 @@
     text-decoration: line-through;
 }
 
-.task.ended:hover {
-    background: transparent;
+@media (hover: hover) {
+    .task.ended:hover {
+        background: transparent;
+    }
 }
 
 .task-actions {
@@ -538,10 +560,16 @@
         visibility 120ms ease;
 }
 
-.task:hover .task-actions,
 .task-actions:focus-within {
     opacity: 1;
     visibility: visible;
+}
+
+@media (hover: hover) {
+    .task:hover .task-actions {
+        opacity: 1;
+        visibility: visible;
+    }
 }
 
 .task-action {
@@ -565,12 +593,16 @@
     font-size: 13px;
 }
 
-.task-action--edit:hover {
-    color: var(--text);
+@media (hover: hover) {
+    .task-action--edit:hover {
+        color: var(--text);
+    }
 }
 
-.task-action--delete:hover {
-    color: var(--urgent);
+@media (hover: hover) {
+    .task-action--delete:hover {
+        color: var(--urgent);
+    }
 }
 
 .task-card-add {
@@ -589,18 +621,16 @@
         color 120ms ease;
 }
 
-.task-card-add:hover {
-    border-color: var(--border-hover);
-    color: var(--text);
+@media (hover: hover) {
+    .task-card-add:hover {
+        border-color: var(--border-hover);
+        color: var(--text);
+    }
 }
 
 @media (hover: none) {
     .task.custom {
         padding-right: 56px;
-    }
-
-    .task:hover {
-        background: transparent;
     }
 
     .task:active {
@@ -675,19 +705,129 @@
     outline-offset: -2px;
 }
 
+.sidebar--compact .urgent-orb {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    box-shadow:
+        0 0 0 2px var(--panel),
+        0 0 6px var(--orb, var(--urgent));
+}
+
+.sidebar--compact .urgent-orb::before {
+    display: none;
+}
+
+.sidebar--compact .recent-codes-wrapper .urgent-orb {
+    margin-left: 0;
+}
+
+.sidebar--compact .done-check {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    width: 14px;
+    height: 14px;
+    box-shadow: 0 0 0 2px var(--panel);
+}
+
+.sidebar--compact .done-check svg {
+    width: 8px;
+    height: 8px;
+}
+
+.sidebar--rail .recent-codes-wrapper {
+    margin: 14px 8px 0;
+}
+
 @media (max-width: 1350px) {
     .tasks-area {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
-@media (max-width: 900px) {
-    .tasks-area {
-        grid-template-columns: 1fr;
+@media (max-width: 960px) {
+    .maintenance-dot {
+        display: none;
+    }
+
+    .maintenance-label {
+        display: none;
+    }
+
+    .maintenance-compact {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        line-height: 1.15;
+    }
+
+    .maintenance-compact-title {
+        overflow: hidden;
+        font-size: 9px;
+        font-weight: 700;
+        text-overflow: ellipsis;
+        opacity: 0.8;
+    }
+
+    .maintenance-compact-time {
+        overflow: hidden;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        text-overflow: ellipsis;
     }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 860px) {
+    .btn-edit,
+    .btn-delete {
+        width: 32px;
+        padding: 0;
+    }
+
+    .btn-glyph {
+        display: block;
+    }
+
+    .btn-text {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .btn-delete:not(:has(.btn-glyph)) {
+        width: auto;
+        padding: 0 10px;
+    }
+}
+
+@media (max-width: 760px) {
+    .tasks-area {
+        grid-template-columns: 1fr;
+    }
+
+    .hero-bottom {
+        gap: 8px;
+    }
+
+    .hero-progress {
+        min-width: 0;
+    }
+
+    .hero-actions {
+        gap: 4px;
+    }
+
+    .maintenance-warning {
+        margin-right: 0;
+        padding: 0 7px;
+    }
+}
+
+@media (--mobile) {
     #tasksApp {
         flex-direction: column;
         height: auto;
@@ -698,33 +838,6 @@
         flex: 1;
         overflow: visible;
         background-size: auto 100dvh;
-    }
-
-    .urgent-orb {
-        position: absolute;
-        top: 3px;
-        right: 3px;
-        box-shadow:
-            0 0 0 2px var(--panel),
-            0 0 6px var(--orb, var(--urgent));
-    }
-
-    .urgent-orb::before {
-        display: none;
-    }
-
-    .done-check {
-        position: absolute;
-        top: 1px;
-        right: 1px;
-        width: 14px;
-        height: 14px;
-        box-shadow: 0 0 0 2px var(--panel);
-    }
-
-    .done-check svg {
-        width: 8px;
-        height: 8px;
     }
 
     .recent-codes-wrapper,
@@ -795,61 +908,11 @@
         overflow: hidden;
     }
 
-    .maintenance-dot {
-        display: none;
-    }
-
-    .maintenance-label {
-        display: none;
-    }
-
-    .maintenance-compact {
-        display: flex;
-        flex-direction: column;
-        min-width: 0;
-        line-height: 1.15;
-    }
-
-    .maintenance-compact-title {
-        overflow: hidden;
-        font-size: 9px;
-        font-weight: 700;
-        text-overflow: ellipsis;
-        opacity: 0.8;
-    }
-
-    .maintenance-compact-time {
-        overflow: hidden;
-        font-family: var(--font-mono);
-        font-size: 10px;
-        text-overflow: ellipsis;
-    }
-
     .btn-icon,
     .btn-edit,
     .btn-delete {
-        width: 32px;
         min-height: 34px;
-        padding: 0;
         font-size: 12px;
-    }
-
-    .btn-glyph {
-        display: block;
-    }
-
-    .btn-text {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-    }
-
-    .btn-delete:not(:has(.btn-glyph)) {
-        width: auto;
-        padding: 0 10px;
     }
 
     .server-clickable {

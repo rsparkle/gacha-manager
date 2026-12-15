@@ -4,7 +4,37 @@ import {
     REMINDER_TYPES,
     migrateSettings,
     normalizePushNotifications,
+    scheduleGamesWith,
 } from '../../src/shared/settings.js';
+
+describe('scheduleGamesWith', () => {
+    it('adds a game to a chosen list', () => {
+        expect(scheduleGamesWith(['Genshin Impact'], { name: 'Silver Palace' })).toEqual([
+            'Genshin Impact',
+            'Silver Palace',
+        ]);
+    });
+
+    it('does not change the list it was given', () => {
+        const shown = ['Genshin Impact'];
+
+        scheduleGamesWith(shown, { name: 'Silver Palace' });
+
+        expect(shown).toEqual(['Genshin Impact']);
+    });
+
+    it('leaves the list alone when every game is shown', () => {
+        expect(scheduleGamesWith(null, { name: 'Silver Palace' })).toBeNull();
+    });
+
+    it('leaves the list alone when the game is already there', () => {
+        expect(scheduleGamesWith(['Silver Palace'], { name: 'Silver Palace' })).toBeNull();
+    });
+
+    it('never adds a custom game', () => {
+        expect(scheduleGamesWith([], { name: 'My Game', custom: true })).toBeNull();
+    });
+});
 
 describe('migrateSettings', () => {
     it('renames windowsNotifications to deadlineNotifications', () => {

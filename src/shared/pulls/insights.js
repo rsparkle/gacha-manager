@@ -281,6 +281,23 @@ export function luckSeries(tops, rules) {
     return points;
 }
 
+export function mergeLuck(lines) {
+    const steps = lines
+        .flatMap((line) =>
+            line.points.map((point, i) => ({
+                time: point.time,
+                change: point.value - (line.points[i - 1]?.value ?? 0),
+            })),
+        )
+        .sort((a, b) => a.time - b.time);
+    let value = 0;
+
+    return {
+        start: Math.min(...lines.map((line) => line.start)),
+        points: steps.map((step) => ({ time: step.time, value: (value += step.change) })),
+    };
+}
+
 export function pullSummary(pulls) {
     const tops = topsOf(pulls);
 

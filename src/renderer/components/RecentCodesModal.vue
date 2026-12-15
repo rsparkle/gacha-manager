@@ -332,8 +332,10 @@ const copyCode = async (code) => {
     transition: color 120ms;
 }
 
-.codes-close:hover {
-    color: var(--text);
+@media (hover: hover) {
+    .codes-close:hover {
+        color: var(--text);
+    }
 }
 
 .codes-tabs {
@@ -390,8 +392,10 @@ const copyCode = async (code) => {
     font-weight: 700;
 }
 
-.codes-tab:hover .codes-tab-icon {
-    opacity: 1;
+@media (hover: hover) {
+    .codes-tab:hover .codes-tab-icon {
+        opacity: 1;
+    }
 }
 
 .codes-tab.empty .codes-tab-icon {
@@ -453,8 +457,10 @@ const copyCode = async (code) => {
     transition: background-color 120ms ease;
 }
 
-.code-row:hover {
-    background: var(--panel-hover);
+@media (hover: hover) {
+    .code-row:hover {
+        background: var(--panel-hover);
+    }
 }
 
 .code-main {
@@ -524,8 +530,10 @@ const copyCode = async (code) => {
     transition: color 120ms ease;
 }
 
-.code-icon:hover {
-    color: var(--text);
+@media (hover: hover) {
+    .code-icon:hover {
+        color: var(--text);
+    }
 }
 
 .code-icon.done {

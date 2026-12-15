@@ -105,6 +105,15 @@ describe('timeline', () => {
         expect(events['v1.2_secondPhase'].date.toISOString()).toBe('2026-12-11T10:00:00.000Z');
     });
 
+    it('servers match by region', () => {
+        const events = schedule(
+            { servers: { America: { region: 'Europe' }, Europe: { region: 'America' } } },
+            'America',
+        );
+
+        expect(events['v1.1_secondPhase'].date).toEqual(schedule({}, 'Europe')['v1.1_secondPhase'].date);
+    });
+
     it('missing server returns nothing', () => {
         expect(schedule({}, 'SEA')).toEqual({});
     });
@@ -423,6 +432,21 @@ describe('livestreams', () => {
         expect(events['v1.1_livestream'].date.toISOString()).toBe('2026-09-25T12:00:00.000Z');
     });
 
+    it('first patch only has a livestream with a date', () => {
+        const unpredictable = { livestream: { is_predictable: false, schedule: undefined } };
+        const first = (date) =>
+            schedule({ ...unpredictable, previous: { overrides: { livestream: { date } } } })['v1.0_livestream'];
+
+        expect(schedule()['v1.0_livestream']).toBeUndefined();
+        expect(first('2026-08-15').date.toISOString()).toBe('2026-08-15T12:00:00.000Z');
+        expect(first('2026-08-15T11:00:00.000Z')).toMatchObject({
+            date: new Date('2026-08-15T11:00:00.000Z'),
+            label: 'TG 1.0 Livestream',
+            imgFiles: [img.livestream('1.0'), img.game('1.0'), img.fallback],
+            confirmed: true,
+        });
+    });
+
     it('livestream date with a time overrides the day and the time', () => {
         const events = schedule({ next: { overrides: { livestream: { date: '2026-11-10T10:30:00.000Z' } } } });
 
@@ -504,20 +528,22 @@ describe('drip marketing', () => {
         }
     });
 
-    it('week_start_rule moves to Monday', () => {
-        expect(dates(pick(schedule({ drip: { distance: 5 } }), 'v1.3_drip'))).toEqual({
-            'v1.3_drip_day1': '2026-11-23T04:00:00.000Z',
-            'v1.3_drip_day2': '2026-11-24T04:00:00.000Z',
-        });
+    it('distance from the patch start, two days', () => {
         expect(dates(pick(schedule({ drip: { distance: 4 } }), 'v1.3_drip'))).toEqual({
-            'v1.3_drip_day1': '2026-11-16T04:00:00.000Z',
-            'v1.3_drip_day2': '2026-11-17T04:00:00.000Z',
+            'v1.3_drip_day1': '2026-11-22T04:00:00.000Z',
+            'v1.3_drip_day2': '2026-11-23T04:00:00.000Z',
+        });
+    });
+
+    it('negative distance lands before the patch start', () => {
+        expect(dates(pick(schedule({ drip: { distance: -7, same_day: true } }), 'v1.3_drip'))).toEqual({
+            'v1.3_drip_day1': '2026-11-11T04:00:00.000Z',
         });
     });
 
     it('secondPhase anchor, single day', () => {
         const events = schedule({
-            drip: { anchor: 'secondPhase', distance: 3, week_start_rule: false, same_day: true, time: '11:00' },
+            drip: { anchor: 'secondPhase', distance: 3, same_day: true, time: '11:00' },
         });
 
         expect(dates(pick(events, 'v1.2_drip'))).toEqual({
@@ -543,7 +569,7 @@ describe('drip marketing', () => {
 
         expect(Object.keys(pick(events, 'v1.1_drip'))).toEqual([]);
         expect(Object.keys(pick(events, 'v1.3_drip'))).toEqual([]);
-        expect(events['v1.2_drip_day1'].date.toISOString()).toBe('2026-11-02T04:00:00.000Z');
+        expect(events['v1.2_drip_day1'].date.toISOString()).toBe('2026-11-08T04:00:00.000Z');
     });
 
     it('skipped without drip', () => {
@@ -569,7 +595,7 @@ describe('patch overrides', () => {
     });
 
     it('drip follows the marketed version', () => {
-        const events = schedule({ after: { overrides: { drip: { distance: 14 } } } });
+        const events = schedule({ after: { overrides: { drip: { distance: 12 } } } });
 
         expect(events['v1.2_drip_day1'].date.toISOString()).toBe('2026-10-12T04:00:00.000Z');
         expect(events['v1.3_drip_day1'].date.toISOString()).toBe('2026-11-30T04:00:00.000Z');
@@ -735,6 +761,34 @@ describe('patch history', () => {
             imgFiles: [img.character('dana'), img.game('1.3'), img.game('1.1'), img.fallback],
         });
         expect(Object.keys(pick(events, 'v1.3_secondPhase'))).toEqual([]);
+    });
+});
+
+describe('notes', () => {
+    it('attach to the events of their version and kind', () => {
+        const events = schedule({
+            next: { notes: { release: 'R', second_phase: 'S', drip: 'D', livestream: 'L' } },
+        });
+
+        expect(events['v1.2_release'].note).toBe('R');
+        expect(events['v1.2_secondPhase'].note).toBe('S');
+        expect(events['v1.2_drip_day1'].note).toBe('D');
+        expect(events['v1.2_drip_day2'].note).toBe('D');
+        expect(events['v1.2_livestream'].note).toBe('L');
+        expect(events['v1.1_release'].note).toBeUndefined();
+        expect(events['v1.3_drip_day1'].note).toBeUndefined();
+    });
+
+    it('work on the version-only row', () => {
+        const events = schedule({ after: { notes: { release: 'R', drip: 'D' } } });
+
+        expect(events['v1.3_release'].note).toBe('R');
+        expect(events['v1.3_drip_day1'].note).toBe('D');
+        expect(events['v1.3_livestream'].note).toBeUndefined();
+    });
+
+    it('leave events without a note untouched', () => {
+        expect(Object.values(schedule()).some((event) => 'note' in event)).toBe(false);
     });
 });
 

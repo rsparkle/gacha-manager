@@ -22,9 +22,9 @@
             </header>
 
             <p v-if="loading" class="pulls-content-empty">Loading…</p>
-            <p v-else-if="emptySides.length" class="pulls-content-empty">
+            <PullsEmpty v-else-if="emptySides.length">
                 No pulls on the selected banners for {{ emptySides.map((side) => side.name).join(' or ') }} yet.
-            </p>
+            </PullsEmpty>
 
             <div v-else class="compare-summary">
                 <div v-for="row in rows" :key="row.id" class="compare-row">
@@ -67,7 +67,7 @@
                         :highlight="hoveredPull"
                         @hover="hoveredPull = $event"
                     />
-                    <p v-else class="pulls-content-empty">No pulls on this banner</p>
+                    <PullsEmpty v-else>No pulls on this banner</PullsEmpty>
                 </div>
             </div>
 
@@ -91,6 +91,7 @@
 
 <script setup>
 import { computed, ref, shallowRef, watch } from 'vue';
+import PullsEmpty from './PullsEmpty.vue';
 import BannerSelect from './BannerSelect.vue';
 import ChartTabs from './ChartTabs.vue';
 import CompareBars from './CompareBars.vue';

@@ -112,9 +112,11 @@ const onClick = (event) => {
     color: var(--muted2);
 }
 
-.confirm-btn--cancel:hover {
-    border-color: var(--border-selected);
-    color: var(--text);
+@media (hover: hover) {
+    .confirm-btn--cancel:hover {
+        border-color: var(--border-selected);
+        color: var(--text);
+    }
 }
 
 .confirm-btn--danger {
@@ -123,9 +125,11 @@ const onClick = (event) => {
     color: var(--danger);
 }
 
-.confirm-btn--danger:hover {
-    background: color-mix(in srgb, var(--danger) 22%, var(--panel));
-    border-color: var(--danger);
-    color: var(--danger);
+@media (hover: hover) {
+    .confirm-btn--danger:hover {
+        background: color-mix(in srgb, var(--danger) 22%, var(--panel));
+        border-color: var(--danger);
+        color: var(--danger);
+    }
 }
 </style>

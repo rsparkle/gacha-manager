@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vue from '@vitejs/plugin-vue';
 import { REPORT_ORIGINS } from './src/shared/remote.js';
+import { customMedia } from './src/renderer/breakpoints.js';
 
 export const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 
@@ -38,6 +39,11 @@ export function rendererConfig({ platform, imageSources = [], connectSources = [
                 'style-src': ["'self'", "'unsafe-inline'"],
             }),
         ],
+        css: {
+            postcss: {
+                plugins: [customMedia()],
+            },
+        },
         resolve: {
             alias: {
                 '#platform': path.join(projectRoot, 'src/renderer/platform', platform),

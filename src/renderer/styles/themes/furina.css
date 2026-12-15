@@ -40,6 +40,16 @@
 
     --orb: #f0c75e;
     --water-light: #9fdcff;
+
+    --galaxy-nebula-1: #4ba2eb;
+    --galaxy-nebula-2: #74baf5;
+    --galaxy-nebula-3: #3fd6e0;
+    --galaxy-nebula-4: #f0c75e;
+    --galaxy-nebula-5: #2f6fd1;
+    --galaxy-nebula-6: #e3f1ff;
+    --galaxy-dust: #bcd2ee;
+    --galaxy-glow: #74baf5;
+    --galaxy-mid: #f0c75e;
 }
 
 .theme-swatch.furina {
@@ -140,4 +150,19 @@
 
 .furina .cell.today .day-number {
     background: linear-gradient(135deg, var(--water-light), var(--accent));
+}
+
+.furina .coin-flip {
+    border: 1.5px solid color-mix(in srgb, var(--water-light) 55%, transparent);
+    background:
+        radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.45) 0, transparent 2px),
+        color-mix(in srgb, var(--water-light) 6%, transparent);
+}
+
+.furina .coin-flip.won {
+    border-color: var(--water-light);
+    background:
+        radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.75) 0, transparent 2.5px),
+        radial-gradient(circle, var(--accent) 50%, var(--water-light) 100%);
+    box-shadow: 0 0 5px var(--accent-glow);
 }

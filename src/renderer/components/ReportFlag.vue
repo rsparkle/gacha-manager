@@ -51,8 +51,10 @@ const reported = computed(() => isReported(props.context));
     transition: color 120ms ease;
 }
 
-.report-flag:hover {
-    color: var(--urgent);
+@media (hover: hover) {
+    .report-flag:hover {
+        color: var(--urgent);
+    }
 }
 
 .report-flag.reported {

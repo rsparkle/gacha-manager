@@ -2,6 +2,7 @@ import { signed } from '../../shared/pulls/format.js';
 import { font } from './canvasFont.js';
 import { areaPath, linePath } from './chartPath.js';
 import { labelFilter, luckScale } from './chartScale.js';
+import { flipDrawer } from './flipMotifs.js';
 
 const WIDTH = 640;
 const PAD = 32;
@@ -282,7 +283,10 @@ function drawLuck(ctx, chart, colors, top, bottom) {
 
 const CHARTS = { patch: drawSpark, histogram: drawHistogram, luck: drawLuck };
 
-function drawFlips(ctx, flips, colors, y, right) {
+const FLIP_STEP = 14;
+const MOTIF_STEP = 18;
+
+function drawFlips(ctx, flips, colors, y, right, motif) {
     if (!flips.length) return;
 
     const won = flips.filter(Boolean).length;
@@ -295,10 +299,16 @@ function drawFlips(ctx, flips, colors, y, right) {
 
     const left = PAD + Math.max(textWidth(ctx, '50:50s', 700, 10), ctx.measureText(record).width) + 24;
     const width = right - left;
-    const step = 14;
+    const drawMotif = flipDrawer(motif, colors);
+    const step = drawMotif ? MOTIF_STEP : FLIP_STEP;
 
     if (flips.length * step <= width) {
         flips.forEach((isWon, index) => {
+            if (drawMotif) {
+                drawMotif(ctx, left + step / 2 + index * step, y, isWon, index);
+                return;
+            }
+
             const x = left + 5.5 + index * step;
 
             if (isWon) {
@@ -409,6 +419,7 @@ export async function drawShareCard(canvas, card, colors) {
         colors,
         footerY - 4,
         WIDTH - PAD - textWidth(ctx, 'Made with Gacha Manager', 700, 12) - 20,
+        card.motif,
     );
 
     write(ctx, 'Made with Gacha Manager', WIDTH - PAD, footerY, {

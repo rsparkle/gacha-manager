@@ -1,5 +1,5 @@
 <template>
-    <ul class="badge-grid">
+    <ul ref="el" class="badge-grid" :class="fadeClass" @scroll="onScroll" @wheel="onWheel">
         <li
             v-for="badge in sorted"
             :key="badge.id"
@@ -50,6 +50,7 @@ import {
 } from '@tabler/icons-vue';
 import ItemIcon from './ItemIcon.vue';
 import { usePullGame } from '../../composables/usePullGame.js';
+import { useScrollFade } from '../../composables/useScrollFade.js';
 import { itemInitials } from '../../../shared/pulls/items.js';
 
 const ICONS = {
@@ -74,6 +75,8 @@ const props = defineProps({
 });
 
 const game = usePullGame();
+
+const { el, fadeClass, onScroll, onWheel } = useScrollFade();
 
 const camelCase = (id) => id.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
 

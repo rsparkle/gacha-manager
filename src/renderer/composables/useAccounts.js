@@ -1,11 +1,36 @@
 import { ref, computed } from 'vue';
 import platform from '#platform';
+import { moveInOrder, sortByGameOrder } from '../../shared/gameOrder.js';
 import { useSettings } from './useSettings.js';
+
+const { settings, saveSettings } = useSettings();
 
 const gameConfig = ref(null);
 const gameTasks = ref(null);
 const independentEvents = ref([]);
-const accountsPerGame = ref([]);
+const accountGroups = ref([]);
+
+const accountsPerGame = computed(() =>
+    sortByGameOrder(accountGroups.value, settings.value.gameOrder, (game) => game.name),
+);
+
+const gameNames = computed(() => [
+    ...new Set([...Object.keys(gameConfig.value ?? {}), ...accountGroups.value.map((game) => game.name)]),
+]);
+
+function orderGames(items, nameOf) {
+    return sortByGameOrder(items, settings.value.gameOrder, nameOf);
+}
+
+function moveGame(name, after) {
+    const current = sortByGameOrder(gameNames.value, settings.value.gameOrder);
+    const next = moveInOrder(gameNames.value, settings.value.gameOrder, name, after);
+
+    if (next.join('\n') === current.join('\n')) return;
+
+    settings.value.gameOrder = next;
+    saveSettings(true);
+}
 
 const gamesWithAccounts = computed(() =>
     accountsPerGame.value.filter((game) => game.accounts.length > 0).map((game) => game.name),
@@ -24,7 +49,7 @@ async function loadGameData() {
 }
 
 async function loadAccounts() {
-    accountsPerGame.value = await platform.accounts.getGroups();
+    accountGroups.value = await platform.accounts.getGroups();
 }
 
 async function reloadAccountsAndSettings() {
@@ -112,6 +137,8 @@ export function useAccounts() {
         accountsPerGame,
         gamesWithAccounts,
         gamesWithoutAccounts,
+        orderGames,
+        moveGame,
         loadGameData,
         loadAccounts,
         reloadAccountsAndSettings,

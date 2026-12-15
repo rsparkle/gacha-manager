@@ -7,6 +7,7 @@ export const DEFAULT_SETTINGS = {
     theme: '',
     server: null,
     scheduleGames: null,
+    gameOrder: null,
     monthlySubCheck: 'calendar',
     deadlineNotifications: {},
     monthlySubNotifications: {},
@@ -17,11 +18,13 @@ export const DEFAULT_SETTINGS = {
     hardwareAcceleration: false,
     favoriteGame: null,
     scheduleOthers: true,
+    scheduleBirthdays: false,
     schedulePreviousLivestreams: true,
     pullsChart: 'patch',
     pullsMerge: false,
     shareCardPity: 30,
     galaxyAnimation: null,
+    sidebarCollapsed: false,
     seenCodes: {},
     lastView: 'tasks',
 };
@@ -31,6 +34,12 @@ export function migrateSettings(stored) {
 
     const { windowsNotifications, ...rest } = stored;
     return { deadlineNotifications: windowsNotifications, ...rest };
+}
+
+export function scheduleGamesWith(shown, game) {
+    if (game.custom || !Array.isArray(shown) || shown.includes(game.name)) return null;
+
+    return [...shown, game.name];
 }
 
 export function normalizePushNotifications(value) {

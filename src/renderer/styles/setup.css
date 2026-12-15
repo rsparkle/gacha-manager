@@ -129,9 +129,11 @@
         border-color 120ms ease;
 }
 
-.game-card:hover {
-    border-color: var(--border-hover);
-    background: var(--card-solid-hover);
+@media (hover: hover) {
+    .game-card:hover {
+        border-color: var(--border-hover);
+        background: var(--card-solid-hover);
+    }
 }
 
 .game-card.selected {
@@ -248,10 +250,12 @@
         color 120ms ease;
 }
 
-.server-pill:hover {
-    border-color: var(--accent);
-    background: var(--panel-hover);
-    color: var(--text);
+@media (hover: hover) {
+    .server-pill:hover {
+        border-color: var(--accent);
+        background: var(--panel-hover);
+        color: var(--text);
+    }
 }
 
 .server-pill.active {
@@ -281,9 +285,11 @@
         border-color 120ms ease;
 }
 
-.btn-confirm:hover:not(:disabled) {
-    border-color: var(--accent-hover);
-    background: var(--accent-hover);
+@media (hover: hover) {
+    .btn-confirm:hover:not(:disabled) {
+        border-color: var(--accent-hover);
+        background: var(--accent-hover);
+    }
 }
 
 .btn-confirm:disabled {
@@ -298,7 +304,7 @@
     outline-offset: 2px;
 }
 
-@media (max-width: 640px) {
+@media (--mobile) {
     #setupApp {
         padding: calc(68px + var(--titlebar-h)) 14px 0;
         overflow: clip;

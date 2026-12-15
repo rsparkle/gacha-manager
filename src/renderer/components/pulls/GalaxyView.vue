@@ -52,7 +52,7 @@
             </div>
         </header>
 
-        <p v-if="!model" class="pulls-content-empty">No pulls on the selected banners yet</p>
+        <PullsEmpty v-if="!model">No pulls on the selected banners yet</PullsEmpty>
 
         <template v-else>
             <div class="galaxy-hero">
@@ -131,6 +131,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import PullsEmpty from './PullsEmpty.vue';
 import platform from '#platform';
 import ExportMenu from './ExportMenu.vue';
 import GalaxyShelf from './GalaxyShelf.vue';
@@ -144,7 +145,7 @@ import { useIconCache } from '../../composables/useIconCache.js';
 import { useConfirm } from '../../composables/useConfirm.js';
 import { useGalaxyMotion } from '../../composables/useGalaxyMotion.js';
 import { useGalaxyCamera } from '../../composables/useGalaxyCamera.js';
-import { drawGalaxy, pickHit, surfaceDpr, surfaceFor } from '../../lib/galaxyRenderer.js';
+import { drawGalaxy, galaxyPalette, pickHit, surfaceDpr, surfaceFor } from '../../lib/galaxyRenderer.js';
 import { themeColors } from '../../lib/themeColors.js';
 import {
     IconBolt,
@@ -378,8 +379,30 @@ const KIND_COLORS = {
     other: '--kind-other',
 };
 
+const GALAXY_COLORS = {
+    nebula1: '--galaxy-nebula-1',
+    nebula2: '--galaxy-nebula-2',
+    nebula3: '--galaxy-nebula-3',
+    nebula4: '--galaxy-nebula-4',
+    nebula5: '--galaxy-nebula-5',
+    nebula6: '--galaxy-nebula-6',
+    dust: '--galaxy-dust',
+    glow: '--galaxy-glow',
+    mid: '--galaxy-mid',
+};
+
 const readTheme = () => {
-    theme = { kinds: themeColors(root.value, KIND_COLORS) };
+    const colors = themeColors(root.value, GALAXY_COLORS);
+
+    theme = {
+        kinds: themeColors(root.value, KIND_COLORS),
+        galaxy: galaxyPalette({
+            nebula: [1, 2, 3, 4, 5, 6].map((n) => colors[`nebula${n}`]),
+            dust: colors.dust,
+            glow: colors.glow,
+            mid: colors.mid,
+        }),
+    };
 };
 
 const surfaces = new WeakMap();
