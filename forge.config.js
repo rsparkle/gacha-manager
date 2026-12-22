@@ -112,6 +112,7 @@ module.exports = {
           owner: 'rsparkle',
           name: 'gacha-manager'
         },
+        authToken: process.env.RELEASE_TOKEN,
         prerelease: false,
         draft: true,
       }
