@@ -38,6 +38,7 @@ export function usePlannerRow(options, preferred, initialCopies, startsFresh = (
 
     const rule = computed(() => banner.value?.rule ?? {});
     const featuredHard = computed(() => rule.value.featuredHard ?? null);
+    const featuredOnly = computed(() => Boolean(rule.value.offRate));
     const radianceMax = computed(() => (rule.value.radiance ? rule.value.radiance.featured.length - 1 : 0));
     const hasFatePoint = computed(() => Boolean(rule.value.fatePoint));
     const hasGuarantee = computed(() => Boolean(rule.value.rateUp) && rule.value.guarantee !== false);
@@ -116,6 +117,7 @@ export function usePlannerRow(options, preferred, initialCopies, startsFresh = (
         fatePoint,
         copies,
         featuredHard,
+        featuredOnly,
         radianceMax,
         hasFatePoint,
         hasGuarantee,

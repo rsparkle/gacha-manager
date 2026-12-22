@@ -11,9 +11,16 @@ An all-in-one app for your gacha routine. Track dailies and resets across games 
 
 ---
 ## Download
-Grab the latest installer from [Releases](https://github.com/rsparkle/gacha-manager/releases/latest). The app updates itself after that.
+Grab the latest installer from [Releases](https://github.com/rsparkle/gacha-manager/releases/latest).
 
 Windows SmartScreen may warn about an unrecognized app since the installer isn't code-signed. Click **More info → Run anyway**.
+
+### Verify the Download
+Starting with 2.1.1, installers are built by [GitHub Actions](.github/workflows/release.yml) from the source in this repo. To check that an installer came from there, run this with the [GitHub CLI](https://cli.github.com):
+
+```bash
+gh attestation verify "Gacha.Manager.Setup.2.1.1.exe" --repo rsparkle/gacha-manager
+```
 
 ## Web Version
 The web version has every feature except Game Detection, which is desktop-only. Use **Settings → Accounts backup** to move account data between browsers or devices, or to and from the desktop app. It can also be installed as an app, which iPhone and iPad need for push notifications.
@@ -24,6 +31,7 @@ The web version has every feature except Game Detection, which is desktop-only. 
 - Zenless Zone Zero
 - Neverness To Everness
 - Infinity Nikki
+- Silver Palace
 
 ## Features
 
@@ -49,8 +57,8 @@ The web version has every feature except Game Detection, which is desktop-only. 
 ### Pulls
 <img width="1279" height="761" alt="Pull tracker with badges, statistics, pull planner and history" src="https://github.com/user-attachments/assets/43bb1a60-4ea9-4607-9849-75d01804feba" />
 
-- **Pull History:** Track your wish/warp/signal history for Genshin Impact, Honkai: Star Rail, Zenless Zone Zero and Neverness To Everness, per account.
-- **Easy Import:** Import straight from the game *(desktop only, certain games)*, or from a file exported by major pull websites.
+- **Pull History:** Track your wish/warp/signal history for Genshin Impact, Honkai: Star Rail, Zenless Zone Zero, Neverness To Everness and Silver Palace, per account.
+- **Easy Import:** Import straight from the game *(desktop only, certain games)*, by copying the records page *(Silver Palace)*, or from a file exported by major pull websites.
 - **Stats and Charts:** Pity per banner, pulls per patch, pity trail, pity histogram and a luck line.
 - **Pull Planner:** Enter your currency and tickets to see your odds, starting from your current pity.
 - **Compare and Share:** Compare two accounts side by side, earn badges and export a share card.

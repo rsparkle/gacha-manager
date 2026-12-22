@@ -43,6 +43,8 @@ contextBridge.exposeInMainWorld('api', {
     savePullsImage: invoke('savePullsImage'),
     savePullsVideo: invoke('savePullsVideo'),
     onPullsImportProgress: subscribe('pulls-import-progress'),
+    importOverlayAction: invoke('importOverlayAction'),
+    onImportOverlayState: subscribe('import-overlay-state'),
 
     loadSettings: invoke('loadSettings'),
     saveSettings: invoke('saveSettings'),

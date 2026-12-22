@@ -16,6 +16,16 @@ export const countsCoinFlips = (banner) => Boolean(ruleOf(banner)?.rateUp) && ba
 
 export const mainBanner = (banners, group) => banners.find((banner) => banner.main && banner.group === group) ?? null;
 
-export const pityCurveKey = (rule) => [rule?.hard, rule?.soft, rule?.base, rule?.step, rule?.plateau].join('|');
+export const pityCurveKey = (rule) =>
+    [
+        rule?.hard,
+        rule?.soft,
+        rule?.base,
+        rule?.step,
+        rule?.plateau,
+        rule?.offRate,
+        rule?.late?.from,
+        rule?.late?.step,
+    ].join('|');
 
 export const sharesPity = (banner, main) => pityCurveKey(ruleOf(banner)) === pityCurveKey(ruleOf(main));

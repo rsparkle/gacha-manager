@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.1.1] - 2026-12-22
+### Added
+- Silver Palace pull tracking: pulls are imported by copying the Revelation Records pages in game (Ctrl+A once per banner, then Ctrl+C on each page). The web version also needs each page pasted in the import dialog with Ctrl+V
+- In the desktop app, a small window on top of the game guides that import
+- Silver Palace planner and luck stats use the official soft pity, which counts from the last limited 5★; the limited character curve is marked as estimated
+- Installers are built by GitHub Actions and can be verified against the source with `gh attestation verify`
+### Changed
+- The luck chart on a game's Pulls page shows from the first scored 5★ instead of the second
+
 ## [2.1.0] - 2026-12-15
 ### Added
 - Silver Palace support

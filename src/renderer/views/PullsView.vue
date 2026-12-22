@@ -166,6 +166,9 @@
         <ImportPullsDialog
             :open="showImport"
             :game-name="selectedGame?.name"
+            :uid="selectedAccount?.uid ? String(selectedAccount.uid) : null"
+            :account-id="selectedAccount?.id"
+            :known-ids="knownIds"
             :busy="importing"
             :progress="importProgress"
             :error="importError"
@@ -406,6 +409,8 @@ watch([() => selectedGame.value?.name, () => selectedAccount.value?.id], () => {
     galaxyFocus.value = null;
 });
 
+const knownIds = computed(() => new Set(pulls.value?.list?.map((record) => String(record.id))));
+
 const importPulls = () => {
     importError.value = null;
     showImport.value = true;
@@ -460,7 +465,7 @@ const cancelImport = () => {
     createNotification('error', 'Import cancelled', 2000);
 };
 
-const runImport = async ({ source, files }) => {
+const runImport = async ({ source, files, list, uid: typedUid = null }) => {
     const gameName = selectedGame.value.name;
     const account = selectedAccount.value;
     const servers = toRaw(gameConfig.value?.[gameName]?.servers);
@@ -488,8 +493,9 @@ const runImport = async ({ source, files }) => {
         entry = await fetchPulls({
             source,
             gameName,
-            uid: owner ?? account.uid,
+            uid: owner ?? typedUid ?? account.uid,
             files,
+            list,
             servers,
         });
 
@@ -505,7 +511,12 @@ const runImport = async ({ source, files }) => {
         importing.value = false;
     }
 
-    if (String(entry.uid) !== String(owner ?? account.uid)) {
+    const typedForThisAccount =
+        typedUid &&
+        String(entry.uid) === String(typedUid) &&
+        !selectedGame.value.accounts.some((other) => other.id !== account.id && String(other.uid) === String(typedUid));
+
+    if (!typedForThisAccount && String(entry.uid) !== String(owner ?? account.uid)) {
         target = await resolveTarget(entry.uid, account);
 
         if (!target) {

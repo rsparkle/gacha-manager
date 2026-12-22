@@ -64,8 +64,9 @@ async function reloadPulls({ gameName, uid }) {
     if (shown?.gameName === gameName && shown.uid === uid) await loadPulls(shown);
 }
 
-async function readSource({ source, gameName, uid, files, servers }) {
+async function readSource({ source, gameName, uid, files, list, servers }) {
     if (source === 'file') return readPullsFiles(files, { gameName, uid, servers });
+    if (source === 'paste') return { uid: String(uid), timezone: null, lang: 'en-us', list };
 
     const stopListening = platform.pulls.onImportProgress((progress) => {
         importProgress.value = progress;

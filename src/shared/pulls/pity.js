@@ -1,7 +1,11 @@
+import { featuredChanceAt } from './odds.js';
 import { DEFAULT_TIMEZONE, countsAsPull, defaultPoolOf, nameKey, rankTypeOf, unixFromTime } from './pullProcessor.js';
 
-export const averagePity = (pulls) =>
-    pulls.length ? pulls.reduce((sum, pull) => sum + pull.pity, 0) / pulls.length : null;
+export function averagePity(pulls) {
+    const counted = pulls.filter((pull) => !pull.keepsPity);
+
+    return counted.length ? counted.reduce((sum, pull) => sum + pull.pity, 0) / counted.length : null;
+}
 
 export function standardMatcher(standardPool = [], timezone = DEFAULT_TIMEZONE) {
     const since = new Map(
@@ -66,6 +70,10 @@ function rankStats(pulls, rank, rule, isStandard, higherRankTypes, rankOf, timez
 
         let winChance = null;
 
+        if (rule?.offRate && (outcome === 'won' || outcome === 'lost')) {
+            winChance = featuredChanceAt(rule, sinceFeatured);
+        }
+
         if (tracksRadiance) {
             if (outcome === 'won' || outcome === 'lost') winChance = rule.radiance.featured[radiance];
 
@@ -80,7 +88,8 @@ function rankStats(pulls, rank, rule, isStandard, higherRankTypes, rankOf, timez
             itemType: record.item_type,
             name: record.name,
             time: record.time,
-            pity: since,
+            pity: rule?.offRate ? sinceFeatured : since,
+            keepsPity: Boolean(rule?.offRate) && outcome === 'lost',
             featuredPity: rule?.featuredHard ? sinceFeatured : null,
             outcome,
             winChance,
@@ -92,7 +101,7 @@ function rankStats(pulls, rank, rule, isStandard, higherRankTypes, rankOf, timez
 
     return {
         id: rank.id,
-        current: since,
+        current: rule?.offRate ? sinceFeatured : since,
         featuredCurrent: rule?.featuredHard ? sinceFeatured : null,
         radiance,
         guaranteed,

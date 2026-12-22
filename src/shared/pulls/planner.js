@@ -66,7 +66,7 @@ export function planCurve(
 ) {
     if (!rule?.hard || copies < 1) return [0];
 
-    const hard = rule.hard;
+    const hard = rule.offRate ? 1 : rule.hard;
     const win = rule.chosenRate ?? featuredChance(rule);
     const guards = keepsGuarantee(rule) ? 2 : 1;
     const lostGuarantee = guards - 1;
@@ -89,6 +89,7 @@ export function planCurve(
 
     const featuredHard = rule.featuredHard ?? 0;
     const rates = Array.from({ length: hard }, (_, pity) => rateAt(rule, pity + 1));
+    const featuredRates = rule.offRate ? Array.from({ length: spans }, (_, f) => rateAt(rule, f + 1)) : null;
     let states = new Float64Array(specials * copies * guards * counters * hard * spans);
     let next = new Float64Array(states.length);
     let copyMass = new Float64Array(copies);
@@ -130,10 +131,11 @@ export function planCurve(
                                 if (!mass) continue;
 
                                 const forced = featuredHard && f + 1 >= featuredHard;
-                                const hit = forced ? mass : mass * rates[p];
-                                const won = forced ? hit : hit * chance;
+                                const hit = forced ? mass : mass * (featuredRates?.[f] ?? rates[p]);
+                                const won = forced || featuredRates ? hit : hit * chance;
                                 const step = featuredHard ? f + 1 : 0;
 
+                                if (featuredRates && mass > hit) next[row + step] += mass - hit;
                                 if (p + 1 < hard && mass > hit) next[row + spans + step] += mass - hit;
                                 if (hit > won) next[lostAt + step] += hit - won;
                                 wonTotal += won;

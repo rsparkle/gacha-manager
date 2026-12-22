@@ -296,7 +296,9 @@ const toggleMerge = () => {
 const mergedTitle = ({ pull, losses, pity }) =>
     [
         pull.name,
-        `pity ${[...losses, pull].map((part) => part.pity).join(' + ')} = ${pity}`,
+        losses[0].keepsPity
+            ? `pity ${pity}, lost at ${losses.map((loss) => loss.pity).join(', ')}`
+            : `pity ${[...losses, pull].map((part) => part.pity).join(' + ')} = ${pity}`,
         pull.time.slice(0, 10),
     ].join(' · ');
 
@@ -385,7 +387,7 @@ const chartTabs = computed(() =>
             hasChart.value && 'patch',
             trailBanner.value && 'trail',
             histogram.value && 'histogram',
-            luck.value.length > 1 && 'luck',
+            luck.value.length > 0 && 'luck',
             plannerBanners.value.length > 0 && 'planner',
             game.value.adapter.currency && 'savings',
         ],

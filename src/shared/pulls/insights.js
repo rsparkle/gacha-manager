@@ -123,6 +123,7 @@ export function analyzePulls(adapter, records, { periods = [], isStandard, timez
                 rateUp: rule?.rateUp ?? null,
                 winChance: pull.winChance,
                 featuredPity: pull.featuredPity,
+                keepsPity: pull.keepsPity,
             });
         }
 
@@ -181,6 +182,7 @@ export function analyzePulls(adapter, records, { periods = [], isStandard, timez
             rateUp: info?.rateUp ?? null,
             winChance: info?.winChance ?? null,
             featuredPity: info?.featuredPity ?? null,
+            keepsPity: info?.keepsPity ?? false,
         });
     }
 
@@ -271,7 +273,7 @@ export function luckSeries(tops, rules) {
     for (const pull of tops) {
         const rule = rules.get(pull.bannerId);
 
-        if (!rule?.hard) continue;
+        if (!rule?.hard || pull.keepsPity) continue;
         if (!expected.has(pull.bannerId)) expected.set(pull.bannerId, expectedPity(rule));
 
         value += pullLuck(pull, rule, expected.get(pull.bannerId));
@@ -336,7 +338,7 @@ export function mergeLosses(tops) {
         items.push({
             pull,
             losses: merged.map((loss) => loss.pull),
-            pity: merged.reduce((sum, loss) => sum + loss.pull.pity, pull.pity),
+            pity: merged.reduce((sum, loss) => sum + (loss.pull.keepsPity ? 0 : loss.pull.pity), pull.pity),
             order,
         });
     });
@@ -418,7 +420,7 @@ export function pityTrail(pulls) {
 
         const point = { pity: counter, top: isTop(pull) ? pull : null };
 
-        if (point.top) counter = 0;
+        if (point.top && !pull.keepsPity) counter = 0;
 
         return point;
     });
@@ -468,11 +470,12 @@ export function pityHistogram(tops, rule) {
         (buckets.find((bucket) => pull.pity <= bucket.to) ?? buckets.at(-1)).pulls.push(pull);
     }
 
+    const ramped = pulls.filter((pull) => !pull.keepsPity);
     const soft =
-        rule.soft && pulls.length
+        rule.soft && ramped.length
             ? {
                   pity: rule.soft,
-                  share: pulls.filter((pull) => pull.pity >= rule.soft).length / pulls.length,
+                  share: ramped.filter((pull) => pull.pity >= rule.soft).length / ramped.length,
                   expected: pityOdds(rule)
                       .slice(rule.soft - 1)
                       .reduce((sum, chance) => sum + chance, 0),

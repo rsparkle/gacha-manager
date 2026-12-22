@@ -1,6 +1,7 @@
 import {
     app,
     BrowserWindow,
+    clipboard,
     ipcMain,
     protocol,
     net,
@@ -9,6 +10,7 @@ import {
     Tray,
     Menu,
     powerMonitor,
+    screen,
     shell,
 } from 'electron';
 
@@ -36,6 +38,7 @@ import { createAssetRefresher, writeAsset } from './assetRefresher.js';
 import { STARTUP_ARG, parseLaunchOptions } from './launchOptions.js';
 import { resolveInside } from './safePath.js';
 import { PULL_SOURCES } from './pullSources/index.js';
+import { createClipboardSource } from './pullSources/clipboard.js';
 import { createPullsFileStorage } from './pullsStorage.js';
 import { createPullService } from '../shared/pulls/pullService.js';
 import { createItemsLoader } from '../shared/pulls/items.js';
@@ -730,6 +733,71 @@ const createMainWindow = ({ minimized = false } = {}) => {
     });
 };
 
+const rendererUrl = (hash) =>
+    typeof MAIN_WINDOW_VITE_DEV_SERVER_URL !== 'undefined'
+        ? `${MAIN_WINDOW_VITE_DEV_SERVER_URL}#${hash}`
+        : `app://./index.html#${hash}`;
+
+let importOverlay = null;
+
+function openImportOverlay({ state, onFinish, onCancel }) {
+    const { workArea } = screen.getPrimaryDisplay();
+    const width = 380;
+
+    const overlayWindow = new BrowserWindow({
+        width,
+        height: 132,
+        x: workArea.x + workArea.width - width - 24,
+        y: workArea.y + 24,
+        frame: false,
+        resizable: false,
+        maximizable: false,
+        minimizable: false,
+        fullscreenable: false,
+        alwaysOnTop: true,
+        focusable: false,
+        skipTaskbar: true,
+        show: false,
+        icon: ICON_PATH,
+        backgroundColor: titleBarColors.color,
+        webPreferences: {
+            preload: PRELOAD_PATH,
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+        },
+    });
+
+    const current = { state, onFinish, onCancel };
+    const isCurrent = () => importOverlay === current;
+
+    importOverlay = current;
+    overlayWindow.setAlwaysOnTop(true, 'screen-saver');
+    overlayWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    overlayWindow.webContents.on('will-navigate', (event) => event.preventDefault());
+    overlayWindow.once('ready-to-show', () => overlayWindow.showInactive());
+    overlayWindow.on('closed', () => {
+        if (!isCurrent()) return;
+
+        importOverlay = null;
+        onCancel();
+    });
+    overlayWindow.loadURL(rendererUrl('import-overlay'));
+
+    return {
+        show(next) {
+            if (!isCurrent()) return;
+
+            current.state = next;
+            overlayWindow.webContents.send('import-overlay-state', next);
+        },
+        close() {
+            if (isCurrent()) importOverlay = null;
+            if (!overlayWindow.isDestroyed()) overlayWindow.close();
+        },
+    };
+}
+
 const showWindow = () => {
     if (!mainWindow) {
         createMainWindow();
@@ -823,7 +891,10 @@ const pulls = createPullService({
     storage: createPullsFileStorage(PULLS_DIR),
     appVersion: app.getVersion(),
     getAbbr: (gameName) => gameData.current?.config?.[gameName]?.abbr,
-    sources: PULL_SOURCES,
+    sources: {
+        ...PULL_SOURCES,
+        clipboard: createClipboardSource({ readText: () => clipboard.readText(), openOverlay: openImportOverlay }),
+    },
 });
 
 const items = createItemsLoader({
@@ -845,6 +916,16 @@ handle('findPullsOwner', (query) => pulls.findPullsOwner(query));
 handle('fetchPulls', (query) => pulls.fetchPulls(query, (progress) => sendToWindow('pulls-import-progress', progress)));
 
 handle('savePulls', (payload) => pulls.savePulls(payload));
+
+handle('importOverlayAction', (action) => {
+    const overlay = importOverlay;
+
+    if (!overlay) return null;
+    if (action === 'finish') overlay.onFinish();
+    if (action === 'cancel') overlay.onCancel();
+
+    return overlay.state;
+});
 
 handle('exportPulls', (query) => {
     const file = pulls.exportPulls(query);

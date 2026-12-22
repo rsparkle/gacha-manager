@@ -190,7 +190,7 @@
                 </div>
 
                 <div class="planner-pity">
-                    <label class="planner-field">
+                    <label v-if="!state.featuredOnly" class="planner-field">
                         <span class="planner-label">{{
                             state.featuredHard ? `Any ${game.topName} pity` : 'Current pity'
                         }}</span>
@@ -218,7 +218,10 @@
                             :step="state.pullStep"
                             inputmode="numeric"
                         />
-                        <span class="planner-note">guaranteed at {{ state.featuredHard }}</span>
+                        <span class="planner-note"
+                            >guaranteed at {{ state.featuredHard
+                            }}{{ state.banner.rule.estimated ? ', soft pity curve estimated' : '' }}</span
+                        >
                     </label>
                     <label v-if="state.hasFatePoint" class="planner-field">
                         <span class="planner-label">Fate Points</span>

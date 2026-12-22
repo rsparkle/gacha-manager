@@ -79,6 +79,8 @@ const notesFor = (banner) => {
         rule.radiance && 'Capturing Radiance: better odds after losses',
         rule.featuredRate && 'Losses can still be the featured one (1 in 8)',
         rule.featuredHard && `Featured guaranteed by pull ${rule.featuredHard}`,
+        rule.offRate && "Losses don't reset pity, so they're left out of the line",
+        rule.estimated && 'Soft pity curve is estimated',
         rule.guarantee === false && 'No guarantee after a loss',
         rule.periodGuarantee && `First ${game.value.topName} of each banner is featured`,
         rule.rateUp && !countsCoinFlips(banner) && "Wins and losses aren't scored here, only pity",
@@ -124,7 +126,7 @@ const coinExamples = computed(() => {
     const seen = new Set();
 
     return scored.value
-        .filter(countsCoinFlips)
+        .filter((banner) => countsCoinFlips(banner) && !banner.rule.offRate)
         .map((banner) => ({ banner, chance: featuredChance(banner.rule) }))
         .filter(({ chance }) => !seen.has(chance) && seen.add(chance))
         .slice(0, 2)
@@ -149,7 +151,7 @@ const rows = computed(() =>
             id: banner.id,
             label: banner.label,
             notes: notesFor(banner),
-            base: percent(rule.base ?? DEFAULT_BASE_RATE),
+            base: percent((rule.base ?? DEFAULT_BASE_RATE) + (rule.offRate ?? 0)),
             soft: rule.soft ?? '-',
             hard: rule.hard,
             expected: expectedPity(rule).toFixed(1),

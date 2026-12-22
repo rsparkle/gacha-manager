@@ -251,6 +251,7 @@ function yearModel(year, entries, context) {
     const pitied = tops.map((entry) => entry.pull).filter((pull) => pull.pity);
     const avg = averagePity(pitied);
     const scored = pitied
+        .filter((pull) => !pull.keepsPity)
         .map((pull) => {
             const rule = context.ruleOf(pull);
 

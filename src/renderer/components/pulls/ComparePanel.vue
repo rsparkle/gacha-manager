@@ -250,7 +250,7 @@ const chartTabs = computed(() =>
             periods.value.list.length > 1 && 'patch',
             trailBanner.value && 'trail',
             histograms.value?.some((histogram) => histogram.total) && 'histogram',
-            luckSides.value.some((side) => side.points.length > 1) && 'luck',
+            luckSides.value.some((side) => side.points.length > 0) && 'luck',
         ],
         periods.value.kind,
     ),

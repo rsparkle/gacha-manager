@@ -9,7 +9,17 @@ export function rateAt(rule, pull) {
 
     const step = rule.step ?? (1 - base) / (rule.hard - rule.soft + 1);
 
-    return Math.min(1, base + (pull - rule.soft + 1) * step);
+    const late = rule.late ? Math.max(0, pull - rule.late.from + 1) : 0;
+
+    return Math.min(1, base + (pull - rule.soft + 1 - late) * step + late * (rule.late?.step ?? 0));
+}
+
+const offRateAt = (rule, pull) => Math.min(rule.offRate, 1 - rateAt(rule, pull));
+
+export function featuredChanceAt(rule, pull) {
+    const rate = rateAt(rule, pull);
+
+    return rate / (rate + offRateAt(rule, pull));
 }
 
 export const featuredChance = (rule) =>
@@ -73,7 +83,7 @@ export const meanPity = (odds) => odds.reduce((sum, chance, i) => sum + (i + 1) 
 export function expectedPity(rule) {
     if (!rule?.hard) return null;
 
-    if (rule.featuredHard) {
+    if (rule.featuredHard && !rule.offRate) {
         const cycle = featuredCycle(rule);
 
         return cycle.length / cycle.tops;
@@ -106,6 +116,7 @@ function lossCostTable(rule) {
 }
 
 export function lossCost(rule, featuredPity) {
+    if (rule?.offRate) return 0;
     if (!rule?.featuredHard || rule.guarantee !== false) return null;
     if (!lossCosts.has(rule)) lossCosts.set(rule, lossCostTable(rule));
 

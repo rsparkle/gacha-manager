@@ -55,6 +55,8 @@ export default {
         saveImage: (file) => call('savePullsImage', file),
         saveVideo: (file) => call('savePullsVideo', file),
         onImportProgress: (callback) => api.onPullsImportProgress(callback),
+        importOverlayAction: (action) => call('importOverlayAction', action),
+        onImportOverlayState: (callback) => api.onImportOverlayState(callback),
     },
 
     settings: {

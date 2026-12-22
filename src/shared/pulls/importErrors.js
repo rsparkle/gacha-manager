@@ -17,6 +17,8 @@ const MESSAGES = {
     cache_desktop_only: 'Importing from the game is only available in the desktop app',
     request_timeout: "The game's servers took too long to respond. Try again in a moment.",
     url_not_found: "Couldn't find your history link. Open your history in game, then try again.",
+    import_cancelled: 'Import cancelled',
+    import_running: 'An import is already running. Finish or cancel it first.',
 };
 
 const PATTERNS = [
