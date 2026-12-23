@@ -48,24 +48,6 @@ function tinted(image, color, size) {
     return canvas;
 }
 
-function dimmed(image, size) {
-    const { canvas, context } = offscreen(image, size);
-    const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-    const { data } = pixels;
-
-    for (let i = 0; i < data.length; i += 4) {
-        const light = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) * 0.5;
-
-        data[i] = light;
-        data[i + 1] = light;
-        data[i + 2] = light;
-    }
-
-    context.putImageData(pixels, 0, 0);
-
-    return canvas;
-}
-
 function drawCalyx(ctx, x, top, color) {
     const width = 8;
     const height = 5.5;
@@ -104,23 +86,16 @@ const FLIP_MOTIFS = {
         draw: (ctx, x, y, isWon, index, stars) => drawContain(ctx, isWon ? stars.won : stars.lost, x, y, 16),
     },
     sparkle: {
-        assets: MASKS,
+        assets: [...MASKS, 'mask-outline'],
         prepare: (images) => {
             const masks = MASKS.map((name) => images[name]).filter(Boolean);
+            const outline = images['mask-outline'];
 
-            return masks.length ? { masks, faded: masks.map((mask) => dimmed(mask, 17)) } : null;
+            return masks.length && outline ? { masks, outline } : null;
         },
-        draw: (ctx, x, y, isWon, index, { masks, faded }) => {
-            const i = index % masks.length;
-
-            if (isWon) {
-                drawContain(ctx, masks[i], x, y, 17);
-                return;
-            }
-
-            ctx.globalAlpha = 0.3;
-            drawContain(ctx, faded[i], x, y, 17);
-            ctx.globalAlpha = 1;
+        draw: (ctx, x, y, isWon, index, { masks, outline }) => {
+            if (isWon) drawContain(ctx, masks[index % masks.length], x, y, 17);
+            else drawContain(ctx, outline, x, y, 15);
         },
     },
     lacrimosa: {

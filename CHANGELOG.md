@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.1.3] - 2026-12-23
+### Changed
+- Lost 50:50s in the Sparkle theme show as a mask outline instead of a dimmed mask, so they are easier to tell apart from wins
+
 ## [2.1.2] - 2026-12-23
 ### Fixed
 - Pulls without a name can no longer show as blank S-rank characters

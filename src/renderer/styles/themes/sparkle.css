@@ -112,25 +112,23 @@
 .sparkle .coin-flip::before {
     content: '';
     position: absolute;
-    inset: -3px;
-    background: url('../../../assets/themes/sparkle/mask-1.webp') no-repeat center / contain;
-    opacity: 0.3;
-    filter: grayscale(1) brightness(0.5);
-}
-
-.sparkle .coin-flip:nth-child(4n + 2)::before {
-    background-image: url('../../../assets/themes/sparkle/mask-2.webp');
-}
-
-.sparkle .coin-flip:nth-child(4n + 3)::before {
-    background-image: url('../../../assets/themes/sparkle/mask-3.webp');
-}
-
-.sparkle .coin-flip:nth-child(4n + 4)::before {
-    background-image: url('../../../assets/themes/sparkle/mask-4.webp');
+    inset: -2px;
+    background: url('../../../assets/themes/sparkle/mask-outline.webp') no-repeat center / contain;
 }
 
 .sparkle .coin-flip.won::before {
-    opacity: 1;
-    filter: none;
+    inset: -3px;
+    background-image: url('../../../assets/themes/sparkle/mask-1.webp');
+}
+
+.sparkle .coin-flip.won:nth-child(4n + 2)::before {
+    background-image: url('../../../assets/themes/sparkle/mask-2.webp');
+}
+
+.sparkle .coin-flip.won:nth-child(4n + 3)::before {
+    background-image: url('../../../assets/themes/sparkle/mask-3.webp');
+}
+
+.sparkle .coin-flip.won:nth-child(4n + 4)::before {
+    background-image: url('../../../assets/themes/sparkle/mask-4.webp');
 }
