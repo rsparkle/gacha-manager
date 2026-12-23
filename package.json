@@ -5,6 +5,9 @@
   "description": "An all-in-one app for your gacha routine: dailies, resets, patch schedules and pull history",
   "main": ".vite/build/main.js",
   "private": true,
+  "build": {
+    "publish": null
+  },
   "scripts": {
     "start": "electron-forge start",
     "start:clean": "electron-forge start -- --clean",
