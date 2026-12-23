@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.1.2] - 2026-12-23
+### Fixed
+- Pulls without a name can no longer show as blank S-rank characters
+
 ## [2.1.1] - 2026-12-22
 ### Added
 - Silver Palace pull tracking: pulls are imported by copying the Revelation Records pages in game (Ctrl+A once per banner, then Ctrl+C on each page). The web version also needs each page pasted in the import dialog with Ctrl+V

@@ -190,6 +190,13 @@ describe('resolveItems', () => {
         expect(itemInitials('Diluc')).toBe('Di');
     });
 
+    it('does not match nameless pulls to items with a blank name', () => {
+        const items = { 1044: { name: ' ', rank_type: '5', item_type: 'character' } };
+        const record = { id: '1', item_id: 'Fashion_Glide_1042', name: '', item_type: 'cosmetic', rank_type: '' };
+
+        expect(resolveItems([record], items)[0]).toEqual({ ...record, name: 'Unknown item #Fashion_Glide_1042' });
+    });
+
     it('leaves unknown items and missing dictionaries alone', () => {
         const record = { id: '1', item_id: '', name: 'Someone New', item_type: '', rank_type: '' };
 

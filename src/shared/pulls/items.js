@@ -73,7 +73,7 @@ function createItemIndex(items) {
     for (const [id, item] of Object.entries(items)) {
         const key = nameKey(item.name);
 
-        if (!byName.has(key)) byName.set(key, { id, ...item });
+        if (key && !byName.has(key)) byName.set(key, { id, ...item });
     }
 
     return {
