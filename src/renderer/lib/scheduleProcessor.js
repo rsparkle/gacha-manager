@@ -228,6 +228,8 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
         const characters = getPhaseCharacters(patch, phaseNum);
         const version = patch.version;
         const isPhase1 = phaseNum === '1';
+        const title = isPhase1 ? version : `${version} 2nd Phase`;
+        const labels = { title, version, ...(!isPhase1 && { shortTitle: `${version} P2` }) };
         const note = withNote(patch, isPhase1 ? 'release' : 'second_phase');
         const events = {};
 
@@ -238,7 +240,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                     type: 'release',
                     portrait: true,
                     label: `${character} Release`,
-                    title: `${character}`,
+                    ...labels,
                     imgFiles: [characterImg(game, character), ...entry.imgs],
                     confirmed,
                     ...note,
@@ -253,7 +255,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                 label: isPhase1
                     ? `${gameData.abbr} ${version} - ${character} Release`
                     : `${gameData.abbr} ${version} 2nd Phase - ${character} Release`,
-                title: isPhase1 ? `${gameData.abbr} ${version}` : `${gameData.abbr} ${version} 2nd Phase`,
+                ...labels,
                 imgFiles: [characterImg(game, character), ...entry.imgs],
                 confirmed,
                 ...note,
@@ -264,7 +266,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                 type: isPhase1 ? 'release' : 'phase',
                 portrait: false,
                 label: `${gameData.abbr} ${version}${isPhase1 ? ' Release' : ' Second Phase'}`,
-                title: `${gameData.abbr} ${version}${isPhase1 ? '' : ' 2nd Phase'}`,
+                ...labels,
                 imgFiles: [gameImg(game, version), defaultImg(game)],
                 confirmed,
                 ...note,
@@ -327,14 +329,15 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
             for (const [index, { date, characters }] of (patch.special_phases ?? []).entries()) {
                 const phaseDate = timeline.secondPhaseAt(date, entry.clock);
                 const baseKey = `v${patch.version}_specialPhase${index + 1}`;
-                const title = `${gameData.abbr} ${patch.version} Special Phase`;
+                const title = `${patch.version} Special Phase`;
+                const fullTitle = `${gameData.abbr} ${title}`;
 
                 if (characters.length === 0) {
                     specialEvents[baseKey] = {
                         date: phaseDate,
                         type: 'phase',
                         portrait: false,
-                        label: title,
+                        label: fullTitle,
                         title,
                         imgFiles: [gameImg(game, patch.version), defaultImg(game)],
                         confirmed,
@@ -348,8 +351,9 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                         date: phaseDate,
                         type: 'release',
                         portrait: true,
-                        label: characters.length > 1 ? `${character} Release` : `${title} - ${character} Release`,
-                        title: characters.length > 1 ? character : title,
+                        label: characters.length > 1 ? `${character} Release` : `${fullTitle} - ${character} Release`,
+                        title,
+                        version: patch.version,
                         imgFiles: [characterImg(game, character), ...entry.imgs],
                         confirmed,
                         ...note,
@@ -380,7 +384,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                 type: 'trailer',
                 portrait: false,
                 label: `${gameData.abbr} ${successor.version} Trailer`,
-                title: `${gameData.abbr} ${successor.version} Trailer`,
+                title: `${successor.version} Trailer`,
                 imgFiles: timeline.imgsFor(successor.version, entry.index + 1),
                 confirmed: true,
                 ...withNote(successor, 'trailer'),
@@ -401,7 +405,11 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
 
             if (!successor) continue;
 
-            const { anchor, distance, same_day, confirmed } = successorSettings.drip;
+            const { anchor, distance, same_day, confirmed, versions_ahead = 1 } = successorSettings.drip;
+            const targetIndex = entry.index + versions_ahead;
+            const target = gameData.patches[targetIndex];
+
+            if (!target) continue;
 
             const anchorDate = {
                 patch: entry.start,
@@ -411,17 +419,17 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
 
             if (!anchorDate) continue;
 
-            const imgFiles = isDated(successor) ? timeline.imgsFor(successor.version, entry.index + 1) : entry.imgs;
+            const imgFiles = isDated(target) ? timeline.imgsFor(target.version, targetIndex) : entry.imgs;
 
             const base = shiftDate(anchorDate, distance);
 
             for (let dayOffset = 0; dayOffset < (same_day ? 1 : 2); dayOffset++) {
-                dripMarketingDates[`v${successor.version}_drip_day${dayOffset + 1}`] = {
+                dripMarketingDates[`v${target.version}_drip_day${dayOffset + 1}`] = {
                     date: globalAt(shiftDate(base, dayOffset), successorClock.dripMinutes),
                     type: 'drip',
                     portrait: false,
-                    label: `${gameData.abbr} ${successor.version} 5★ Drip Marketing`,
-                    title: `${gameData.abbr} ${successor.version} Drip`,
+                    label: `${gameData.abbr} ${target.version} 5★ Drip Marketing`,
+                    title: `${target.version} Drip`,
                     imgFiles,
                     confirmed: confirmed ?? null,
                     ...withNote(successor, 'drip'),
@@ -441,7 +449,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                 type: 'livestream',
                 portrait: false,
                 label,
-                title: label,
+                title: `${patch.version} Livestream`,
                 imgFiles: [livestreamImg(game, patch.version), ...imgs],
                 confirmed,
                 ...withNote(patch, 'livestream'),
@@ -459,7 +467,9 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
             ? timeline.globalAt(exactDate, first.clock.livestreamMinutes)
             : new Date(exactDate);
 
-        return livestreamEvent(game, gameData, first.patch, { date, imgs: first.imgs, confirmed: true });
+        const confirmed = first.settings.livestream.confirmed !== false || date.getTime() <= timeline.now.getTime();
+
+        return livestreamEvent(game, gameData, first.patch, { date, imgs: first.imgs, confirmed });
     }
 
     function buildLivestreamEvents(game, gameData, timeline) {
@@ -485,12 +495,16 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                     ? new Date(exactDate)
                     : timeline.globalAt(dateKey, successorClock.livestreamMinutes);
 
+            const confirmed = hasDate
+                ? successorSettings.livestream.confirmed !== false || date.getTime() <= now
+                : relation < 0 || (relation === 0 && date.getTime() - now <= 3 * DAY);
+
             Object.assign(
                 livestreamEvents,
                 livestreamEvent(game, gameData, successor, {
                     date,
                     imgs: entry.imgs,
-                    confirmed: relation < 0 || hasDate || (relation === 0 && date.getTime() - now <= 3 * DAY),
+                    confirmed,
                 }),
             );
         }

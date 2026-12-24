@@ -134,7 +134,8 @@ describe('release events', () => {
             type: 'release',
             portrait: false,
             label: 'TG 1.1 Release',
-            title: 'TG 1.1',
+            title: '1.1',
+            version: '1.1',
             imgFiles: [img.game('1.1'), img.fallback],
             confirmed: true,
         });
@@ -142,7 +143,7 @@ describe('release events', () => {
             type: 'phase',
             portrait: false,
             label: 'TG 1.1 Second Phase',
-            title: 'TG 1.1 2nd Phase',
+            title: '1.1 2nd Phase',
         });
     });
 
@@ -156,13 +157,15 @@ describe('release events', () => {
             type: 'release',
             portrait: true,
             label: 'TG 1.1 - Alice Release',
-            title: 'TG 1.1',
+            title: '1.1',
             imgFiles: [img.character('alice'), img.game('1.1'), img.fallback],
         });
         expect(events['v1.1_secondPhase']).toMatchObject({
             type: 'release',
             label: 'TG 1.1 2nd Phase - Bob Smith Release',
-            title: 'TG 1.1 2nd Phase',
+            title: '1.1 2nd Phase',
+            shortTitle: '1.1 P2',
+            version: '1.1',
             imgFiles: [img.character('bob_smith'), img.game('1.1'), img.fallback],
         });
         expect(events['v1.2_release'].imgFiles).toEqual([
@@ -177,7 +180,7 @@ describe('release events', () => {
         const events = schedule({ current: { phase_characters: { 1: ['Alice', 'Bob'] } } });
 
         expect(events['v1.1_release']).toBeUndefined();
-        expect(events['v1.1_release_alice']).toMatchObject({ label: 'Alice Release', title: 'Alice', portrait: true });
+        expect(events['v1.1_release_alice']).toMatchObject({ label: 'Alice Release', title: '1.1', portrait: true });
         expect(events['v1.1_release_bob']).toMatchObject({
             label: 'Bob Release',
             imgFiles: [img.character('bob'), img.game('1.1'), img.fallback],
@@ -235,7 +238,8 @@ describe('special phases', () => {
             type: 'release',
             portrait: true,
             label: 'Kafka Release',
-            title: 'Kafka',
+            title: '1.2 Special Phase',
+            version: '1.2',
             imgFiles: [img.character('kafka'), img.game('1.2'), img.game('1.1'), img.fallback],
             confirmed: true,
         });
@@ -247,7 +251,7 @@ describe('special phases', () => {
 
         expect(events['v1.1_specialPhase1_sparkle']).toMatchObject({
             label: 'TG 1.1 Special Phase - Sparkle Release',
-            title: 'TG 1.1 Special Phase',
+            title: '1.1 Special Phase',
         });
     });
 
@@ -348,7 +352,7 @@ describe('patch trailers', () => {
             type: 'trailer',
             portrait: false,
             label: 'TG 1.2 Trailer',
-            title: 'TG 1.2 Trailer',
+            title: '1.2 Trailer',
             imgFiles: [img.game('1.2'), img.game('1.1'), img.fallback],
             confirmed: true,
         });
@@ -379,7 +383,7 @@ describe('livestreams', () => {
             type: 'livestream',
             portrait: false,
             label: 'TG 1.1 Livestream',
-            title: 'TG 1.1 Livestream',
+            title: '1.1 Livestream',
             imgFiles: [img.livestream('1.1'), img.game('1.0'), img.fallback],
             confirmed: true,
         });
@@ -455,6 +459,29 @@ describe('livestreams', () => {
         expect(events['v1.1_livestream'].date.toISOString()).toBe('2026-09-25T12:00:00.000Z');
     });
 
+    it('unconfirmed livestream date stays estimated until it airs', () => {
+        const livestream = { date: '2026-11-10', confirmed: false };
+        const next = () => schedule({ next: { overrides: { livestream } } })['v1.2_livestream'];
+
+        vi.setSystemTime(new Date('2026-11-10T11:59:59Z'));
+        expect(next().date.toISOString()).toBe('2026-11-10T12:00:00.000Z');
+        expect(next().confirmed).toBe(false);
+
+        vi.setSystemTime(new Date('2026-11-10T12:00:00Z'));
+        expect(next().confirmed).toBe(true);
+    });
+
+    it('unconfirmed livestream date on the first patch', () => {
+        const livestream = { date: '2026-08-15', confirmed: false };
+        const first = () => schedule({ previous: { overrides: { livestream } } })['v1.0_livestream'];
+
+        vi.setSystemTime(new Date('2026-08-15T11:59:59Z'));
+        expect(first().confirmed).toBe(false);
+
+        vi.setSystemTime(new Date('2026-08-15T12:00:00Z'));
+        expect(first().confirmed).toBe(true);
+    });
+
     it('confirmed within 3 days', () => {
         expect(schedule()['v1.2_livestream'].confirmed).toBe(false);
 
@@ -506,7 +533,7 @@ describe('drip marketing', () => {
             type: 'drip',
             portrait: false,
             label: 'TG 1.2 5★ Drip Marketing',
-            title: 'TG 1.2 Drip',
+            title: '1.2 Drip',
             imgFiles: [img.game('1.2'), img.game('1.1'), img.fallback],
             confirmed: true,
         });
@@ -570,6 +597,30 @@ describe('drip marketing', () => {
         expect(Object.keys(pick(events, 'v1.1_drip'))).toEqual([]);
         expect(Object.keys(pick(events, 'v1.3_drip'))).toEqual([]);
         expect(events['v1.2_drip_day1'].date.toISOString()).toBe('2026-11-08T04:00:00.000Z');
+    });
+
+    it('versions_ahead names a later version on the same dates', () => {
+        const drip = { anchor: 'livestream', distance: -4 };
+        const base = schedule({ drip });
+        const events = schedule({ drip: { ...drip, versions_ahead: 2 } });
+
+        expect(pick(events, 'v1.2_drip')).toEqual({});
+        expect(events['v1.3_drip_day1']).toMatchObject({
+            date: base['v1.2_drip_day1'].date,
+            label: 'TG 1.3 5★ Drip Marketing',
+            title: '1.3 Drip',
+        });
+        expect(Object.keys(pick(events, '_drip'))).toEqual(['v1.3_drip_day1', 'v1.3_drip_day2']);
+    });
+
+    it('versions_ahead keeps overrides and notes on the version before the drip', () => {
+        const events = schedule({
+            drip: { versions_ahead: 2 },
+            next: { overrides: { drip: { distance: 12, same_day: true } }, notes: { drip: 'D' } },
+        });
+
+        expect(dates(pick(events, '_drip'))).toEqual({ 'v1.3_drip_day1': '2026-10-19T04:00:00.000Z' });
+        expect(events['v1.3_drip_day1'].note).toBe('D');
     });
 
     it('skipped without drip', () => {

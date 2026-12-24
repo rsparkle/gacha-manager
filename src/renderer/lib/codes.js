@@ -29,8 +29,9 @@ export const accountServers = (accounts) => [...new Set(accounts.map((account) =
 export const isServerMismatch = (entry, servers) =>
     entry.servers?.length > 0 && servers.length > 0 && !servers.some((server) => entry.servers.includes(server));
 
-export const hasUnseenGameCodes = (codes, servers, seen) =>
-    codes.some((entry) => !isServerMismatch(entry, servers) && !seen?.includes(entry.code));
+export const isUnseenCode = (entry, servers, seen) => !isServerMismatch(entry, servers) && !seen?.includes(entry.code);
+
+export const hasUnseenGameCodes = (codes, servers, seen) => codes.some((entry) => isUnseenCode(entry, servers, seen));
 
 export const hasUnseenCodes = (gameConfig, seenCodes, games, now = Date.now()) =>
     games.some((game) =>

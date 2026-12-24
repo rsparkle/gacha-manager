@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { activeCodes, hasUnseenCodes, hasUnseenGameCodes, markGameCodesSeen } from '../../../src/renderer/lib/codes.js';
+import {
+    activeCodes,
+    hasUnseenCodes,
+    hasUnseenGameCodes,
+    isUnseenCode,
+    markGameCodesSeen,
+} from '../../../src/renderer/lib/codes.js';
 
 describe('activeCodes', () => {
     it('strips invisible characters and whitespace pasted along with a code', () => {
@@ -45,6 +51,14 @@ describe('hasUnseenCodes', () => {
 
         expect(hasUnseenCodes(config, { GI: ['GICODE'] }, games)).toBe(true);
         expect(hasUnseenCodes(config, { GI: ['GICODE'], HSR: ['HSRCODE'] }, games)).toBe(false);
+    });
+});
+
+describe('isUnseenCode', () => {
+    it('is true only for codes that were not seen and work on a played server', () => {
+        expect(isUnseenCode({ code: 'NEW' }, ['Europe'], ['SEEN'])).toBe(true);
+        expect(isUnseenCode({ code: 'SEEN' }, ['Europe'], ['SEEN'])).toBe(false);
+        expect(isUnseenCode({ code: 'ASIAONLY', servers: ['Asia'] }, ['Europe'], undefined)).toBe(false);
     });
 });
 

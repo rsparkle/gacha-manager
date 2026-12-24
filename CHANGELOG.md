@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.1.4] - 2026-12-24
+### Added
+- Recent Codes shows a dot next to each new code until the window is closed
+### Changed
+- Improved the Schedule's UI: events show the game's icon, release pictures show less text and open their details on hover or click, and birthday faces no longer cover events
+- Livestreams with an unconfirmed date can show as estimated in the Schedule
+### Fixed
+- Honkai: Star Rail drip marketing in the Schedule shows the correct version
+
 ## [2.1.3] - 2026-12-23
 ### Changed
 - Lost 50:50s in the Sparkle theme show as a mask outline instead of a dimmed mask, so they are easier to tell apart from wins

@@ -43,6 +43,7 @@
                             >
                                 <span class="code-main">
                                     <span class="code-value">{{ entry.code }}</span>
+                                    <span v-if="isNew(tab, entry)" class="urgent-orb" title="New" />
                                     <span
                                         v-if="entry.servers?.length"
                                         class="code-servers"
@@ -150,6 +151,7 @@ import {
     activeCodes as activeCodesAt,
     hasUnseenGameCodes,
     isServerMismatch,
+    isUnseenCode,
     markGameCodesSeen,
 } from '../lib/codes.js';
 import { formatCountdown, slugify } from '../../shared/format.js';
@@ -172,6 +174,7 @@ const body = ref(null);
 const now = ref(Date.now());
 const copiedCode = ref(null);
 const icons = ref({});
+const seenAtOpen = ref({});
 let copiedTimeout;
 
 const activeCodes = (config) => activeCodesAt(config, now.value);
@@ -192,6 +195,8 @@ const serversByGame = computed(() =>
 );
 
 const isMismatch = (tab, entry) => isServerMismatch(entry, tab.servers);
+
+const isNew = (tab, entry) => tab.tracked && isUnseenCode(entry, tab.servers, seenAtOpen.value[tab.name]);
 
 const games = computed(() =>
     Object.entries(gameConfig.value ?? {})
@@ -235,6 +240,7 @@ watch(
     (open) => {
         if (open) {
             now.value = Date.now();
+            seenAtOpen.value = { ...settings.value.seenCodes };
             const current = games.value.find((game) => game.name === props.game);
             selectedGame.value = (
                 current?.unseen ? current : (games.value.find((game) => game.unseen) ?? current ?? games.value[0])
@@ -416,7 +422,8 @@ const copyCode = async (code) => {
         0 0 6px var(--orb, var(--urgent));
 }
 
-.codes-tab .urgent-orb::before {
+.codes-tab .urgent-orb::before,
+.code-main .urgent-orb::before {
     display: none;
 }
 

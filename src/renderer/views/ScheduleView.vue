@@ -180,6 +180,7 @@
                                 empty: !day,
                                 today: day && isToday(day.date),
                                 'cell--has-art': day && day.releases.length > 0,
+                                'cell--has-birthdays': day && day.birthdays.length > 0,
                                 'cell--selected': isMobile && day && day.key === selectedDay?.key,
                             }"
                             @click="day && selectDay(day)"
@@ -210,20 +211,24 @@
                                 <div class="cell-content">
                                     <div v-if="day.releases.length" class="cell-art">
                                         <div class="cell-art-images">
-                                            <div
+                                            <button
                                                 v-for="(release, ri) in day.releases"
                                                 :key="`${release.game}-${release.label}-${ri}`"
+                                                type="button"
                                                 class="cell-art-slice"
                                                 :class="{ 'cell-art-slice--tile': isTile(day, release) }"
                                                 :style="{
-                                                    width: `${100 / day.releases.length}%`,
                                                     '--gc': release.color,
                                                     backgroundImage: isTile(day, release)
                                                         ? undefined
                                                         : getBackgroundImageWithFallbacks(release),
                                                 }"
-                                                role="img"
-                                                :aria-label="release.label"
+                                                :aria-label="`${release.label}, ${formatEventTime(release)}`"
+                                                @mouseenter="onEventEnter(release, $event)"
+                                                @mouseleave="onEventLeave"
+                                                @focus="onEventEnter(release, $event)"
+                                                @blur="onEventLeave"
+                                                @click="togglePinnedEvent(release, $event)"
                                             >
                                                 <template v-if="isTile(day, release)">
                                                     <img
@@ -236,48 +241,65 @@
                                                         {{ release.source ?? gameAbbr(release.game) }}
                                                     </span>
                                                 </template>
-                                            </div>
+                                            </button>
                                         </div>
 
-                                        <div class="cell-art-shade" />
+                                        <div v-if="isMobile" class="cell-art-shade" />
                                     </div>
 
-                                    <div
-                                        v-if="day.events.length"
-                                        class="events-list"
-                                        :class="{ 'events-list--over-art': day.releases.length }"
-                                        :data-day="day.key"
-                                    >
-                                        <button
-                                            v-for="(event, ei) in visibleEvents(day)"
-                                            :key="`${event.game}-${event.label}-${event.date.getTime()}-${ei}`"
-                                            type="button"
-                                            class="event"
-                                            :style="{ '--gc': event.color }"
-                                            :class="{ estimated: !event.confirmed }"
-                                            :aria-label="`${event.label}, ${formatEventTime(event)}`"
-                                            @mouseenter="onEventEnter(event, $event)"
-                                            @mouseleave="onEventLeave"
-                                            @focus="onEventEnter(event, $event)"
-                                            @blur="onEventLeave"
-                                            @click="togglePinnedEvent(event, $event)"
+                                    <div class="cell-pills" :class="{ 'cell-pills--over-art': day.releases.length }">
+                                        <div
+                                            v-if="releasePills[day.key]"
+                                            class="release-pills"
+                                            :class="`release-pills--${releasePills[day.key].size}`"
+                                            aria-hidden="true"
                                         >
-                                            <span class="event-dot" />
-                                            <span class="event-short-label">{{ event.title }}</span>
-                                        </button>
-                                        <button
-                                            v-if="hiddenCounts[day.key]"
-                                            type="button"
-                                            class="events-more"
-                                            :aria-label="`${hiddenCounts[day.key]} more events`"
-                                            @mouseenter="hoverMore(day, $event)"
-                                            @mouseleave="scheduleMoreClose"
-                                            @focus="hoverMore(day, $event)"
-                                            @blur="scheduleMoreClose"
-                                            @click="toggleMore(day, $event)"
-                                        >
-                                            +{{ hiddenCounts[day.key] }}
-                                        </button>
+                                            <span
+                                                v-for="(label, li) in releasePills[day.key].labels"
+                                                :key="li"
+                                                class="release-pill-slot"
+                                            >
+                                                <EventPill
+                                                    v-if="label"
+                                                    as="span"
+                                                    :event="day.releases[li]"
+                                                    :label="label"
+                                                    :icon="gameIcons[day.releases[li].game]"
+                                                    :abbr="pillAbbr(day.releases[li])"
+                                                    :show-icon="showsIcon(releasePills[day.key].size)"
+                                                />
+                                            </span>
+                                        </div>
+
+                                        <div v-if="day.pills.length" class="events-list" :data-day="day.key">
+                                            <EventPill
+                                                v-for="(event, ei) in visibleEvents(day)"
+                                                :key="`${event.game}-${event.label}-${event.date.getTime()}-${ei}`"
+                                                :event="event"
+                                                :icon="gameIcons[event.game]"
+                                                :abbr="pillAbbr(event)"
+                                                :show-icon="fitsWithIcon(event)"
+                                                :aria-label="`${event.label}, ${formatEventTime(event)}`"
+                                                @mouseenter="onEventEnter(event, $event)"
+                                                @mouseleave="onEventLeave"
+                                                @focus="onEventEnter(event, $event)"
+                                                @blur="onEventLeave"
+                                                @click="togglePinnedEvent(event, $event)"
+                                            />
+                                            <button
+                                                v-if="hiddenCounts[day.key]"
+                                                type="button"
+                                                class="events-more"
+                                                :aria-label="`${hiddenCounts[day.key]} more events`"
+                                                @mouseenter="hoverMore(day, $event)"
+                                                @mouseleave="scheduleMoreClose"
+                                                @focus="hoverMore(day, $event)"
+                                                @blur="scheduleMoreClose"
+                                                @click="toggleMore(day, $event)"
+                                            >
+                                                +{{ hiddenCounts[day.key] }}
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             </template>
@@ -387,23 +409,19 @@
                     @mouseenter="cancelMoreClose"
                     @mouseleave="scheduleMoreClose"
                 >
-                    <button
+                    <EventPill
                         v-for="(event, ei) in morePopover.events"
                         :key="`${event.game}-${event.label}-${event.date.getTime()}-${ei}`"
-                        type="button"
-                        class="event"
-                        :style="{ '--gc': event.color }"
-                        :class="{ estimated: !event.confirmed }"
+                        :event="event"
+                        :icon="gameIcons[event.game]"
+                        :abbr="pillAbbr(event)"
                         :aria-label="`${event.label}, ${formatEventTime(event)}`"
                         @mouseenter="onEventEnter(event, $event)"
                         @mouseleave="onEventLeave"
                         @focus="onEventEnter(event, $event)"
                         @blur="onEventLeave"
                         @click="togglePinnedEvent(event, $event)"
-                    >
-                        <span class="event-dot" />
-                        <span class="event-short-label">{{ event.title }}</span>
-                    </button>
+                    />
                 </div>
             </Transition>
 
@@ -496,6 +514,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import platform from '#platform';
 import { OTHERS, OTHERS_COLOR, createScheduleProcessor } from '../lib/scheduleProcessor.js';
 import { birthdaysInMonth } from '../lib/birthdays.js';
+import { createTextMeasure } from '../lib/canvasFont.js';
+import { fitReleasePills, showsIcon } from '../lib/schedulePills.js';
 import { useSettings } from '../composables/useSettings.js';
 import { useAccounts } from '../composables/useAccounts.js';
 import { slugify, formatCountdown, thumbnailPath } from '../../shared/format.js';
@@ -503,6 +523,7 @@ import { SCHEDULE_SERVERS } from '../../shared/gameData.js';
 import { earliestPatchStart } from '../../shared/patches.js';
 import { themeAsset } from '../themes.js';
 import { IconCake } from '@tabler/icons-vue';
+import EventPill from '../components/EventPill.vue';
 import ReportFlag from '../components/ReportFlag.vue';
 import { useIsMobile } from '../composables/useIsMobile.js';
 
@@ -515,6 +536,8 @@ const GAME_CONFIG = computed(() => gameConfig.value ?? {});
 const gameColor = (game) => (game === OTHERS ? OTHERS_COLOR : GAME_CONFIG.value[game]?.color);
 const gameAbbr = (game) => (game === OTHERS ? OTHERS : (GAME_CONFIG.value[game]?.abbr ?? game));
 
+const pillAbbr = (event) => event.source?.[0] ?? gameAbbr(event.game);
+
 const birthdayItems = reactive({});
 const pendingBirthdayItems = new Set();
 
@@ -523,6 +546,7 @@ let clockTimer;
 let scheduleBuiltAt = 0;
 
 const SCHEDULE_REBUILD_MS = 60 * 60 * 1000;
+const EVENT_PILL_EXTRA_WIDTH = 52;
 const SWIPE_MIN_DISTANCE = 50;
 const SWIPE_MAX_MS = 600;
 
@@ -561,6 +585,9 @@ const badgesHidden = ref(false);
 let headerObserver;
 const weeksEl = ref(null);
 let weeksObserver;
+const cellWidth = ref(0);
+const fontsLoaded = ref(false);
+const measurePillText = createTextMeasure(600, 11);
 const hiddenCounts = reactive({});
 const morePopover = ref(null);
 let moreCloseTimer = 0;
@@ -893,7 +920,8 @@ const weeks = computed(() => {
         const events = eventsByDay.value[key] ?? [];
         const birthdays = birthdaysByDay.value[key] ?? [];
         const releases = events.filter((event) => event.type === 'release' && event.imgFiles?.length);
-        days.push({ key, date, events, birthdays, releases });
+        const pills = isMobile.value ? events : events.filter((event) => !releases.includes(event));
+        days.push({ key, date, events, birthdays, releases, pills });
     }
 
     const result = [];
@@ -906,7 +934,26 @@ const weeks = computed(() => {
     return result;
 });
 
-const visibleEvents = (day) => day.events.slice(0, day.events.length - (hiddenCounts[day.key] ?? 0));
+const visibleEvents = (day) => day.pills.slice(0, day.pills.length - (hiddenCounts[day.key] ?? 0));
+
+const pillTextWidth = computed(() => (fontsLoaded.value, (text) => measurePillText(text)));
+
+const fitsWithIcon = (event) => pillTextWidth.value(event.title) + EVENT_PILL_EXTRA_WIDTH <= cellWidth.value;
+
+const releasePills = computed(() => {
+    if (isMobile.value) return {};
+
+    return Object.fromEntries(
+        weeks.value
+            .flat()
+            .filter((day) => day?.releases.length)
+            .map(({ key, releases }) => {
+                const pictureWidth = (cellWidth.value - releases.length + 1) / releases.length;
+
+                return [key, fitReleasePills(releases, pictureWidth, pillTextWidth.value)];
+            }),
+    );
+});
 
 const isClipped = (list) => {
     const first = list.firstElementChild;
@@ -990,7 +1037,7 @@ const openMore = (day, domEvent, pinned = false) => {
     cancelMoreClose();
 
     const rect = domEvent.currentTarget.getBoundingClientRect();
-    const events = day.events.slice(visibleEvents(day).length);
+    const events = day.pills.slice(visibleEvents(day).length);
     const half = MORE_POPOVER_WIDTH / 2;
     const left = Math.min(Math.max(rect.left + rect.width / 2, half + 12), window.innerWidth - half - 12);
     const spaceBelow = window.innerHeight - rect.bottom;
@@ -1226,7 +1273,7 @@ const onPinnedPointerDown = (domEvent) => {
     if (morePopover.value && !domEvent.target.closest?.('.schedule-more-popover, .events-more')) closeMore();
 
     if (!pinned.value) return;
-    if (domEvent.target.closest?.('.schedule-event-tooltip, .event')) return;
+    if (domEvent.target.closest?.('.schedule-event-tooltip, .event, .cell-art-slice')) return;
 
     hideEventTooltip();
     dismissedAt = Date.now();
@@ -1351,8 +1398,16 @@ onMounted(() => {
         headerObserver.observe(element);
     });
 
-    weeksObserver = new ResizeObserver(() => fitEvents());
+    weeksObserver = new ResizeObserver(() => {
+        cellWidth.value = weeksEl.value.querySelector('.cell').clientWidth;
+        fitEvents();
+    });
     if (weeksEl.value) weeksObserver.observe(weeksEl.value);
+
+    document.fonts.ready.then(() => {
+        fontsLoaded.value = true;
+        fitEvents();
+    });
 });
 
 onBeforeUnmount(() => {
