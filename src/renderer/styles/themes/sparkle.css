@@ -90,15 +90,52 @@
     background-image: url('../../../assets/themes/sparkle/mask-4.webp');
 }
 
-.sparkle .cell.today .day-number::before {
+.sparkle .cell.today {
+    container-type: size;
+}
+
+.sparkle .cell.today .day-number {
+    color: #fff;
+    background: #c4142f;
+    box-shadow: 0 0 0 1.5px #f0c572;
+}
+
+@media (--mobile), (--short) {
+    .sparkle .cell.today .day-number {
+        top: 5px;
+        right: 5px;
+        min-width: 17px;
+        height: 17px;
+    }
+}
+
+.sparkle .cell.today.cell--has-art .day-number {
+    margin-top: 0.7em;
+}
+
+.sparkle .cell.today.cell--has-art .day-number::before {
     content: '';
     position: absolute;
-    right: calc(100% + 4px);
-    top: 50%;
-    width: 20px;
-    height: 20px;
-    transform: translateY(-50%) rotate(-12deg);
+    right: 48%;
+    bottom: 34%;
+    z-index: -1;
+    width: min(8px + 10.8cqw, 36cqh, 29px);
+    aspect-ratio: 1;
+    transform: rotate(-14deg);
     background: url('../../../assets/themes/sparkle/mask-icon.webp') no-repeat center / contain;
+}
+
+.sparkle .cell.today:not(.cell--has-art)::before {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: min(49cqw, 70cqh);
+    aspect-ratio: 1;
+    transform: translate(16%, 22%) rotate(-8deg);
+    background: url('../../../assets/themes/sparkle/mask-icon.webp') no-repeat center / contain;
+    filter: drop-shadow(0 0 10px rgba(255, 82, 110, 0.45));
+    pointer-events: none;
 }
 
 .sparkle .coin-flip,

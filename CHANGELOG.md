@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.1.5] - 2026-12-30
+### Changed
+- Improved the mask on today's cell in Sparkle's Schedule
+
 ## [2.1.4] - 2026-12-24
 ### Added
 - Recent Codes shows a dot next to each new code until the window is closed
