@@ -241,6 +241,11 @@
                                                         {{ release.source ?? gameAbbr(release.game) }}
                                                     </span>
                                                 </template>
+                                                <CoverImage
+                                                    v-else
+                                                    :key="getImageUrls(release).join()"
+                                                    :urls="getImageUrls(release)"
+                                                />
                                             </button>
                                         </div>
 
@@ -276,9 +281,10 @@
                                                 v-for="(event, ei) in visibleEvents(day)"
                                                 :key="`${event.game}-${event.label}-${event.date.getTime()}-${ei}`"
                                                 :event="event"
+                                                :label="eventLabels[day.key]?.[ei]"
                                                 :icon="gameIcons[event.game]"
                                                 :abbr="pillAbbr(event)"
-                                                :show-icon="fitsWithIcon(event)"
+                                                :show-icon="fitsWithIcon(eventLabels[day.key]?.[ei] ?? event.title)"
                                                 :aria-label="`${event.label}, ${formatEventTime(event)}`"
                                                 @mouseenter="onEventEnter(event, $event)"
                                                 @mouseleave="onEventLeave"
@@ -442,6 +448,7 @@
                         class="schedule-event-tooltip-hero"
                         :style="{ backgroundImage: getBackgroundImageWithFallbacks(activeEvent) }"
                     >
+                        <CoverImage :key="getImageUrls(activeEvent).join()" :urls="getImageUrls(activeEvent)" />
                         <div class="schedule-event-tooltip-hero-shade" />
                     </div>
 
@@ -515,7 +522,7 @@ import platform from '#platform';
 import { OTHERS, OTHERS_COLOR, createScheduleProcessor } from '../lib/scheduleProcessor.js';
 import { birthdaysInMonth } from '../lib/birthdays.js';
 import { createTextMeasure } from '../lib/canvasFont.js';
-import { fitReleasePills, showsIcon } from '../lib/schedulePills.js';
+import { EVENT_EXTRA_WIDTH, fitEventLabels, fitReleasePills, showsIcon } from '../lib/schedulePills.js';
 import { useSettings } from '../composables/useSettings.js';
 import { useAccounts } from '../composables/useAccounts.js';
 import { slugify, formatCountdown, thumbnailPath } from '../../shared/format.js';
@@ -523,6 +530,7 @@ import { SCHEDULE_SERVERS } from '../../shared/gameData.js';
 import { earliestPatchStart } from '../../shared/patches.js';
 import { themeAsset } from '../themes.js';
 import { IconCake } from '@tabler/icons-vue';
+import CoverImage from '../components/CoverImage.vue';
 import EventPill from '../components/EventPill.vue';
 import ReportFlag from '../components/ReportFlag.vue';
 import { useIsMobile } from '../composables/useIsMobile.js';
@@ -546,7 +554,8 @@ let clockTimer;
 let scheduleBuiltAt = 0;
 
 const SCHEDULE_REBUILD_MS = 60 * 60 * 1000;
-const EVENT_PILL_EXTRA_WIDTH = 52;
+const EVENT_LIST_MARGIN = 16;
+const EVENT_LIST_MARGIN_OVER_ART = 10;
 const SWIPE_MIN_DISTANCE = 50;
 const SWIPE_MAX_MS = 600;
 
@@ -814,10 +823,10 @@ const loadBirthdayIcons = (files) =>
         (file) => platform.images.getUrl(file),
     );
 
+const getImageUrls = (event) => (event?.imgFiles ?? []).map((file) => imageUrls[file]).filter(Boolean);
+
 const getBackgroundImageWithFallbacks = (event) =>
-    (event?.imgFiles ?? [])
-        .map((file) => imageUrls[file])
-        .filter(Boolean)
+    getImageUrls(event)
         .map((url) => `url('${url}')`)
         .join(', ');
 
@@ -938,7 +947,23 @@ const visibleEvents = (day) => day.pills.slice(0, day.pills.length - (hiddenCoun
 
 const pillTextWidth = computed(() => (fontsLoaded.value, (text) => measurePillText(text)));
 
-const fitsWithIcon = (event) => pillTextWidth.value(event.title) + EVENT_PILL_EXTRA_WIDTH <= cellWidth.value;
+const fitsWithIcon = (label) =>
+    pillTextWidth.value(label) + EVENT_EXTRA_WIDTH + EVENT_LIST_MARGIN <= cellWidth.value;
+
+const eventLabels = computed(() => {
+    if (isMobile.value) return {};
+
+    return Object.fromEntries(
+        weeks.value
+            .flat()
+            .filter((day) => day?.pills.length)
+            .map(({ key, releases, pills }) => {
+                const margin = releases.length ? EVENT_LIST_MARGIN_OVER_ART : EVENT_LIST_MARGIN;
+
+                return [key, fitEventLabels(pills, cellWidth.value - margin, pillTextWidth.value)];
+            }),
+    );
+});
 
 const releasePills = computed(() => {
     if (isMobile.value) return {};

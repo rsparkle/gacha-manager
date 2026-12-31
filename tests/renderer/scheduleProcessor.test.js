@@ -384,6 +384,7 @@ describe('livestreams', () => {
             portrait: false,
             label: 'TG 1.1 Livestream',
             title: '1.1 Livestream',
+            shortTitle: '1.1 Stream',
             imgFiles: [img.livestream('1.1'), img.game('1.0'), img.fallback],
             confirmed: true,
         });

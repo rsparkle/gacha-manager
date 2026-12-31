@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.1.6] - 2026-12-31
+### Changed
+- Event labels in the Schedule are slightly narrower, and livestreams show as "Stream" on days where the full word would take an extra line
+### Fixed
+- Schedule pictures no longer look pixelated in small calendar cells
+
 ## [2.1.5] - 2026-12-30
 ### Changed
 - Improved the mask on today's cell in Sparkle's Schedule

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitReleasePills, showsIcon } from '../../../src/renderer/lib/schedulePills.js';
+import { fitEventLabels, fitReleasePills, showsIcon } from '../../../src/renderer/lib/schedulePills.js';
 
 const measure = (text) => text.length * 5;
 const phase1 = { game: 'ZZZ', title: '3.4', version: '3.4' };
@@ -13,7 +13,7 @@ describe('fitReleasePills', () => {
     });
 
     it('shortens the phase before dropping the icon', () => {
-        expect(fitReleasePills([phase1, phase2], 65, measure)).toEqual({ size: 'tight', labels: ['3.4', '1.5 P2'] });
+        expect(fitReleasePills([phase1, phase2], 64, measure)).toEqual({ size: 'tight', labels: ['3.4', '1.5 P2'] });
     });
 
     it('drops every icon of the day when one label would be cropped', () => {
@@ -45,6 +45,35 @@ describe('fitReleasePills', () => {
             'Petit Planet Release',
             'Ananta Release',
         ]);
+    });
+});
+
+describe('fitEventLabels', () => {
+    const livestream = (version) => ({
+        type: 'livestream',
+        title: `${version} Livestream`,
+        shortTitle: `${version} Stream`,
+    });
+    const phase = { ...phase2, type: 'phase' };
+    const drip = { type: 'drip', title: '5.1 Drip' };
+    const labels = (events, width) => fitEventLabels(events, width, measure);
+
+    it('keeps the full label when both livestreams fit on one line', () => {
+        expect(labels([livestream('5.0'), livestream('2.0')], 208)).toEqual(['5.0 Livestream', '2.0 Livestream']);
+    });
+
+    it('shortens livestreams when that saves a line', () => {
+        expect(labels([livestream('5.0'), livestream('2.0')], 207)).toEqual(['5.0 Stream', '2.0 Stream']);
+    });
+
+    it('keeps the full label when shortening does not save a line', () => {
+        expect(labels([livestream('5.0')], 90)).toEqual(['5.0 Livestream']);
+        expect(labels([livestream('5.0'), livestream('2.0')], 165)).toEqual(['5.0 Livestream', '2.0 Livestream']);
+        expect(labels([livestream('5.0'), drip], 180)).toEqual(['5.0 Livestream', '5.1 Drip']);
+    });
+
+    it('only shortens livestreams', () => {
+        expect(labels([phase, livestream('5.0')], 190)).toEqual(['1.5 2nd Phase', '5.0 Stream']);
     });
 });
 

@@ -450,6 +450,7 @@ export function createScheduleProcessor(GAME_CONFIG, INDEPENDENT_EVENTS = []) {
                 portrait: false,
                 label,
                 title: `${patch.version} Livestream`,
+                shortTitle: `${patch.version} Stream`,
                 imgFiles: [livestreamImg(game, patch.version), ...imgs],
                 confirmed,
                 ...withNote(patch, 'livestream'),
